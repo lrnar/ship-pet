@@ -1,0 +1,4 @@
+# Keep the bundled Monaco distribution byte-for-byte and out of source diffs.
+public/monaco/*.js -text -diff linguist-generated
+public/monaco/*.css -text -diff linguist-generated
+public/monaco/*.txt linguist-vendored whitespace=-blank-at-eof

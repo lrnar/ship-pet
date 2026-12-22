@@ -14,11 +14,11 @@ const selection = $('.dock-selection')
 const homeTab = $('#home-tab')
 const workshopTab = $('#workshop-tab')
 const moves = new WeakMap()
-const composerTiming = { duration: 290, easing: 'cubic-bezier(.32, .72, 0, 1)' }
-const tabTiming = { duration: 320, easing: 'cubic-bezier(.645, .045, .355, 1)' }
+const composerTiming = { duration: 320, easing: 'cubic-bezier(.28, 1.12, .42, 1.02)' }
 let cursor, previewVersion, meals = [], queue = [], busy = false
 let canFeed = false, sending = false, pendingMeal, mealTimeout
 let pointerFrame, pointerX, pointerY
+let dockDrag, suppressDockClick = false
 
 // The server owns both timestamps and the dead flag. Interpolate between
 // snapshots to animate smoothly, including on wake from laptop sleep.
@@ -41,6 +41,63 @@ function drawClock() {
   if (stage.dataset.petState !== idle) state(idle)
 }
 
+let faint
+function syncMemorial() {
+  const show = pet?.dead && stage.dataset.view === 'workbench'
+  $('#memorial').hidden = !show || !!faint
+  messageInput.disabled = !!show
+}
+
+function finishFaint() {
+  if (!faint) return
+  faint.cancel()
+  faint = null
+  delete stage.dataset.fainting
+  syncMemorial()
+}
+
+// Rasterize each new pose once on the original sprite sheet's 192px grid.
+// CSS then scales the pixels exactly as it does for the other kitten states.
+function loadPose(src) {
+  const image = new Image()
+  let background = 'url("' + src + '")'
+  image.onload = () => {
+    const frame = document.createElement('canvas')
+    frame.width = 192
+    frame.height = Math.round(frame.width * image.naturalHeight / image.naturalWidth)
+    const context = frame.getContext('2d')
+    context.imageSmoothingEnabled = false
+    context.drawImage(image, 0, 0, frame.width, frame.height)
+    background = 'url("' + frame.toDataURL() + '")'
+  }
+  image.src = src
+  return () => background
+}
+const faintPose = loadPose('kitten-faint.png')
+const sidePose = loadPose('kitten-side.png')
+
+function faintKitten() {
+  resetPetOffset()
+  state('hungry')
+  stage.dataset.fainting = ''
+  $('.pet-sprite').setAttribute('aria-label', 'The kitten faints with X eyes')
+  // Keep the side pose at its natural aspect ratio as it lands.
+  const lying = {
+    backgroundImage: sidePose(),
+    backgroundPosition: 'right bottom',
+  }
+  faint = $('.pet-sprite').animate([
+    { offset: 0, transform: 'none', backgroundImage: faintPose(), easing: 'steps(1, end)' },
+    { ...lying, offset: .21, transform: 'translateY(-15%)', easing: 'steps(4)' },
+    { ...lying, offset: .31, transform: 'translateY(-6%)', easing: 'steps(2)' },
+    { ...lying, offset: .36, transform: 'translateY(-7.5%)', easing: 'steps(2)' },
+    { ...lying, offset: .41, transform: 'translateY(-6%)' },
+    { ...lying, offset: .91, transform: 'translateY(-6%)', opacity: 1, easing: 'steps(5)' },
+    { ...lying, offset: 1, transform: 'translateY(-6%)', opacity: 0 },
+  ], { duration: 1850, fill: 'forwards' })
+  faint.onfinish = finishFaint
+}
+
 function renderPet(next) {
   const changed = pet && (pet.adoptedAt !== next.adoptedAt || pet.dead !== next.dead)
   const lost = !pet?.dead && next.dead
@@ -48,8 +105,7 @@ function renderPet(next) {
   observedAt = Date.now()
   $('.survival').hidden = false
   modeSwitch.setAttribute('aria-checked', String(pet.demoMode))
-  $('#demo-badge').hidden = !pet.demoMode
-  $('#memorial').hidden = !pet.dead
+  if (!pet.dead) finishFaint()
   if (changed) {
     ++generation
     busy = false
@@ -66,7 +122,8 @@ function renderPet(next) {
     time.textContent = meal ? new Date(meal.fedAt).toLocaleString() : ''
     $('#announce').textContent = 'Time’s up. Adopt a new kitten to play again.'
   }
-  messageInput.disabled = pet.dead
+  if (lost && changed && stage.dataset.view === 'workbench' && !reduced.matches) faintKitten()
+  syncMemorial()
   drawClock()
   updateFeedButton()
   return changed
@@ -134,16 +191,54 @@ function moveComposer(before) {
   }
 }
 
-function showView(view, animate = true) {
+function selectionX() {
+  const transform = getComputedStyle(selection).transform
+  return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m41
+}
+
+function settleSelection(start, velocity = 0) {
+  const pulled = Boolean(selection.style.transform)
+  stopMove(selection)
+  selection.style.removeProperty('transform')
+  if (reduced.matches) return
+
+  const width = selection.offsetWidth
+  const target = dock.dataset.active === 'workbench' ? width : 0
+  const distance = start - target
+  if (!pulled && Math.abs(distance) < .5 && Math.abs(velocity) < .03) return
+
+  // Sample a damped spring once. The compositor plays it back and a new drag
+  // can pick up the exact visible position without running a frame loop.
+  const duration = 400
+  const decay = 16.6
+  const frequency = 12.2
+  const initialSpeed = Math.max(-950, Math.min(950, velocity * 1000))
+  const frames = Array.from({ length: 25 }, (_, step) => {
+    const progress = step / 24
+    const time = progress * duration / 1000
+    const displacement = Math.exp(-decay * time) * (distance * Math.cos(frequency * time) +
+      (initialSpeed + decay * distance) / frequency * Math.sin(frequency * time))
+    const x = step === 24 ? target : Math.max(-4, Math.min(width + 4, target + displacement))
+    const grip = pulled ? (1 - progress) ** 4 : 0
+    const stretch = .065 * Math.sin(Math.PI * progress) ** 2
+    const scaleX = 1 + .035 * grip + stretch
+    const scaleY = 1 + .055 * grip - stretch * .52
+    return { transform: `translateX(${x}px) scale(${scaleX}, ${scaleY})` }
+  })
+  playMove(selection, frames, { duration, easing: 'linear' })
+}
+
+function showView(view, animate = true, velocity = 0) {
   if (stage.dataset.view === view) return
   const motion = animate && !reduced.matches
   const oldInput = motion && inputSurface.getBoundingClientRect()
-  const oldSelection = motion && getComputedStyle(selection).transform
+  const oldSelection = motion ? selectionX() : null
   stopMove(form)
   stopMove(inputSurface)
-  stopMove(selection)
 
   stage.dataset.view = view
+  finishFaint()
+  syncMemorial()
   dock.dataset.active = view
   const selected = view === 'home' ? homeTab : workshopTab
   const previous = view === 'home' ? workshopTab : homeTab
@@ -152,12 +247,10 @@ function showView(view, animate = true) {
   if (view === 'home') resetPetOffset()
 
   moveComposer(oldInput)
-  if (oldSelection) {
-    // The highlight and its animation use the same transform, so a reversal starts mid-bar.
-    playMove(selection, [
-      { transform: oldSelection },
-      { transform: view === 'home' ? 'translateX(0)' : 'translateX(100%)' },
-    ], tabTiming)
+  if (oldSelection !== null) settleSelection(oldSelection, velocity)
+  else {
+    stopMove(selection)
+    selection.style.removeProperty('transform')
   }
 }
 
@@ -168,11 +261,11 @@ function syncView(animate) {
 syncView(false)
 window.addEventListener('popstate', () => syncView(true))
 
-function openWorkbench() {
+function openWorkbench(velocity = 0) {
   if (location.hash !== '#workbench') {
     try { history.pushState({ shipWorkbench: true }, '', '#workbench') }
     catch { location.hash = 'workbench' }
-    showView('workbench')
+    showView('workbench', true, velocity)
   }
 }
 
@@ -189,22 +282,115 @@ workshopLink.addEventListener('click', event => {
   event.preventDefault()
   openWorkbench()
 })
-workshopTab.addEventListener('click', event => {
-  event.preventDefault()
-  openWorkbench()
-  if (window.scrollY > 0) window.scrollTo(0, 0)
-})
-
-homeTab.addEventListener('click', event => {
-  event.preventDefault()
+function openHome(velocity = 0) {
   if (location.hash !== '#workbench') return
   if (history.state?.shipWorkbench) {
     history.back()
   } else {
     try { history.replaceState(null, '', location.href.split('#')[0]) }
     catch { location.hash = '' }
-    showView('home')
   }
+  showView('home', true, velocity)
+}
+
+function activateTab(view, velocity = 0) {
+  if (view === stage.dataset.view) {
+    if (selection.style.transform) settleSelection(selectionX(), velocity)
+  } else if (view === 'workbench') {
+    openWorkbench(velocity)
+  } else {
+    openHome(velocity)
+  }
+  if (window.scrollY > 0) window.scrollTo(0, 0)
+}
+
+for (const [link, view] of [[homeTab, 'home'], [workshopTab, 'workbench']]) {
+  link.addEventListener('click', event => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    event.preventDefault()
+    activateTab(view)
+  })
+}
+
+dock.addEventListener('keydown', event => {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  const view = event.key === 'ArrowLeft' ? 'home' : 'workbench'
+  activateTab(view)
+  const selected = view === 'home' ? homeTab : workshopTab
+  selected.focus({ preventScroll: true })
+})
+
+dock.addEventListener('dragstart', event => event.preventDefault())
+dock.addEventListener('click', event => {
+  if (!suppressDockClick || event.detail === 0) return
+  suppressDockClick = false
+  event.preventDefault()
+  event.stopImmediatePropagation()
+}, true)
+
+dock.addEventListener('pointerdown', event => {
+  if (!event.isPrimary || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  suppressDockClick = false
+  dockDrag = {
+    id: event.pointerId, startX: event.clientX, startY: event.clientY,
+    previousX: event.clientX, lastMoveAt: event.timeStamp, velocity: 0,
+    active: false,
+  }
+})
+
+window.addEventListener('pointermove', event => {
+  const drag = dockDrag
+  if (!drag || event.pointerId !== drag.id) return
+  const dx = event.clientX - drag.startX
+  if (!drag.active) {
+    const dy = Math.abs(event.clientY - drag.startY)
+    if (dy > 6 && dy > Math.abs(dx)) { dockDrag = undefined; return }
+    if (Math.abs(dx) < 5) return
+    const visible = selectionX()
+    drag.origin = visible - Math.sign(dx) * 5
+    drag.width = selection.offsetWidth
+    drag.active = true
+    dock.setPointerCapture(event.pointerId)
+    stopMove(selection)
+    selection.dataset.dragging = ''
+  }
+
+  const elapsed = event.timeStamp - drag.lastMoveAt
+  if (elapsed > 0 && event.clientX !== drag.previousX) {
+    const speed = (event.clientX - drag.previousX) / elapsed
+    drag.velocity = elapsed > 90 ? speed : .58 * speed + .42 * drag.velocity
+    drag.previousX = event.clientX
+    drag.lastMoveAt = event.timeStamp
+  }
+  const raw = drag.origin + dx
+  const bound = Math.min(drag.width, Math.max(0, raw))
+  const overshoot = raw - bound
+  const position = bound + .18 * overshoot / (1 + Math.abs(overshoot) / 22)
+  const shape = reduced.matches ? '' : ' scale(1.035, 1.055)'
+  selection.style.transform = `translateX(${position}px)${shape}`
+}, { passive: true })
+
+function finishDockDrag(event) {
+  const drag = dockDrag
+  if (!drag || event.pointerId !== drag.id) return
+  dockDrag = undefined
+  if (!drag.active) return
+
+  delete selection.dataset.dragging
+  suppressDockClick = event.type === 'pointerup'
+  const cancelled = event.type !== 'pointerup'
+  const speed = cancelled || reduced.matches || event.timeStamp - drag.lastMoveAt > 85
+    ? 0 : Math.max(-1.3, Math.min(1.3, drag.velocity))
+  const projected = selectionX() + speed * 96
+  const view = cancelled ? stage.dataset.view : projected >= drag.width / 2 ? 'workbench' : 'home'
+  activateTab(view, speed)
+}
+
+window.addEventListener('pointerup', finishDockDrag)
+window.addEventListener('pointercancel', finishDockDrag)
+dock.addEventListener('lostpointercapture', event => {
+  if (event.target === dock) finishDockDrag(event)
 })
 
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)')
@@ -215,7 +401,7 @@ function resetPetOffset() {
 }
 
 habitat.addEventListener('pointermove', event => {
-  if (stage.dataset.view !== 'workbench' || !finePointer.matches || reduced.matches) return
+  if (pet?.dead || stage.dataset.view !== 'workbench' || !finePointer.matches || reduced.matches) return
   pointerX = event.clientX
   pointerY = event.clientY
   if (pointerFrame != null) return

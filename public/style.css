@@ -106,21 +106,58 @@ p, h1, h2, figure { margin: 0; }
 }
 
 .scene--home {
-  --tie-light: #0089b4a0;
-  --tie-light-position: 76% 95%;
-  background:
-    radial-gradient(ellipse 22% 21% at var(--tie-light-position), var(--tie-light), transparent 80%) center / cover,
+  --portrait-width: min(100%, max(750px, 150svh));
+  background: linear-gradient(90deg, #100d0c 0%, #100d0cf2 32%, transparent 66%),
     #190b07 url("home-backdrop.webp") 43% center / cover;
 }
 
-.scene--home img {
+.portrait {
+  aspect-ratio: 3 / 2;
   position: absolute;
   top: 0;
   right: 0;
-  width: min(100%, max(750px, 150svh));
-  height: auto;
-  filter: saturate(1.33) contrast(1.06);
-  mask-image: linear-gradient(90deg, transparent, #000 32%, #000 91%, #000c),
+  width: var(--portrait-width);
+}
+
+/* Match the portrait's crop so the glow follows the bow, even on narrow screens. */
+.portrait::after, .bow-light {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  aspect-ratio: 3 / 2;
+  pointer-events: none;
+  z-index: 2;
+}
+
+/* Reuse the portrait at its original scale to occlude the editor along the fur. */
+.portrait::after {
+  content: "";
+  background: url("kitten-portrait.webp") center / cover;
+  filter: saturate(1.35) contrast(1.09);
+  mask-image: url("portrait-mask.svg"), linear-gradient(0deg, transparent 2%, #000 14%);
+  mask-size: 100% 100%;
+  mask-composite: intersect;
+}
+
+.bow-light {
+  z-index: 3;
+  filter: drop-shadow(0 0 6px #00acff) drop-shadow(0 0 19px #005cff);
+}
+
+.bow-light::before {
+  content: "";
+  display: block;
+  height: 100%;
+  background: url("kitten-portrait.webp") center / cover;
+  clip-path: polygon(75.8% 67.2%, 79.6% 69.7%, 81.6% 70%, 85.8% 68.6%,
+    86.2% 72%, 85% 76.6%, 81.6% 73.8%, 79.7% 73.5%, 75.4% 75.4%, 75% 71.6%);
+  filter: saturate(1.8) brightness(1.3);
+}
+
+.scene--home img {
+  filter: saturate(1.35) contrast(1.09);
+  mask-image: linear-gradient(90deg, transparent 21%, #000 61%),
     linear-gradient(0deg, transparent, #000 22%);
   mask-composite: intersect;
 }
@@ -132,6 +169,85 @@ p, h1, h2, figure { margin: 0; }
   image-rendering: pixelated;
 }
 
+.editor-scene {
+  position: absolute;
+  inset: 14% auto auto 37%;
+  z-index: 1;
+  width: 26%;
+  aspect-ratio: 9 / 16;
+  pointer-events: none;
+}
+
+.editor-scene[hidden] { display: none; }
+
+/* Rasterize at twice the resolution on 1x displays before tilting the whole panel. */
+.editor-plane {
+  display: grid;
+  grid-template-rows: 33px minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  color: #c2d8e8;
+  border: 1px solid #a6bdce61;
+  border-radius: 13px;
+  background: #121b27;
+  box-shadow: 0 0 10px #009affbb, 0 0 38px #005affb8, 0 6px 72px #003cff75;
+}
+
+.editor-file {
+  display: flex;
+  align-items: center;
+  padding-inline: 14px;
+  border-bottom: 1px solid #7394ad35;
+  background: #1b2838;
+  font: 12px ui-monospace, monospace;
+}
+
+.editor-code { min-width: 0; min-height: 0; }
+.editor-code .monaco-editor { --vscode-editor-background: #121b27; }
+
+.workshop-caret {
+  width: 2px;
+  height: 17px;
+  background: #b6eaff;
+}
+
+@media (resolution < 1.5dppx) and (hover: hover) and (pointer: fine) {
+  .editor-plane {
+    position: absolute;
+    inset: -50%;
+    zoom: 2;
+    width: auto;
+    height: auto;
+    scale: .5;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 1050px) {
+  [data-view=home] .habitat {
+    min-height: max(610px, 100svh);
+    grid-template-rows: 1.45fr auto auto 1fr;
+  }
+  .editor-scene {
+    inset: max(14%, 80px) auto auto 39.5%;
+    width: 25%;
+  }
+}
+
+@media (max-width: 600px) {
+  .editor-scene {
+    inset: max(21%, 116px) auto auto 1%;
+    width: min(46%, calc((100% - 128px) * .55));
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .editor-plane { transition: transform 260ms cubic-bezier(.32, .72, 0, 1); }
+  .editor-plane[data-tracking] { transition: none; }
+  .workshop-caret { animation: editor-caret-blink 1s steps(1) infinite; }
+  @keyframes editor-caret-blink { 50% { opacity: 0; } }
+}
+
 .habitat::after {
   content: "";
   position: absolute;
@@ -139,7 +255,7 @@ p, h1, h2, figure { margin: 0; }
   inset: 0;
   background:
     radial-gradient(ellipse at 6% 39%, #1408048c, #14080433 35%, transparent 69%),
-    linear-gradient(0deg, #13080444, transparent 24%);
+    linear-gradient(0deg, #210a0573, transparent 28%);
   pointer-events: none;
 }
 
@@ -169,6 +285,11 @@ h1 {
   justify-self: start;
   width: min(384px, calc(57% - 44px));
   margin-left: var(--gutter);
+}
+
+@media (min-width: 601px) and (max-width: 1150px) {
+  [data-view=home] .composer { width: 31%; }
+  .intro h1 { font-size: 5vw; }
 }
 
 .composer label {
@@ -289,7 +410,7 @@ h1 {
   position: absolute;
   right: clamp(10px, 5vw, 90px);
   bottom: var(--perch);
-  width: min(clamp(310px, 45vw, 540px), calc(max(540px, 100svh) - var(--perch) - var(--mast) - 16px));
+  width: min(clamp(270px, 39vw, 464px), calc(max(540px, 100svh) - var(--perch) - var(--mast) - 64px));
   aspect-ratio: 1;
   pointer-events: none;
 }
@@ -310,6 +431,11 @@ h1 {
   filter: drop-shadow(0 16px 12px #1409008a);
 }
 
+[data-fainting] .pet-sprite {
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: right bottom;
+}
 .pet-body canvas { image-rendering: pixelated; }
 [data-pet-state=eating] .pet-sprite { background-position: 100% 0; }
 [data-pet-state=happy] .pet-sprite { background-position: 0 100%; }
@@ -428,6 +554,8 @@ h1 {
   margin-inline: auto;
   padding: 5px;
   border-radius: 999px;
+  touch-action: pan-y;
+  user-select: none;
 }
 
 .dock-glass, .dock-selection {
@@ -451,7 +579,7 @@ h1 {
   backdrop-filter: var(--refraction-workbench, none);
 }
 
-.dock:has(.dock-selection[data-moving]) .dock-glass {
+.dock:has(.dock-selection:is([data-moving], [data-dragging])) .dock-glass {
   backdrop-filter: var(--refraction-dock, none);
 }
 
@@ -461,6 +589,13 @@ h1 {
   width: calc((100% - 10px) / 2);
   background: linear-gradient(156deg, #fff3e825, #fff4e806 50%, #c4e6ff16);
   box-shadow: inset 0 1px 1px #fff7e77a, inset 0 -1px 1px #bde7ff33, 0 2px 4px #100b083d;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock-selection[data-dragging] {
+    background: linear-gradient(155deg, #fff4e647, #fff4e810 55%, #91dfff26);
+    box-shadow: inset 0 1px 2px #fff7e79e, inset 0 -1px 1px #bde7ff59, 0 3px 9px #100b085e;
+  }
 }
 
 .dock[data-active=workbench] .dock-selection { transform: translateX(100%); }
@@ -537,21 +672,22 @@ h1 {
   .intro { max-width: 100%; padding-top: 8px; }
   .composer { width: calc(100% - 40px); margin: 0 20px; }
   h1 { font-size: clamp(38px, 10vw, 54px); }
+  .scene--home {
+    --portrait-width: 100%;
+    --portrait-height: clamp(360px, 69svh, 570px);
+    background-position: 43% 70%;
+  }
+  .portrait { height: var(--portrait-height); }
   .scene--home img {
-    width: 100%;
-    height: clamp(360px, 69svh, 570px);
-    object-position: right top;
+    object-position: 83% top;
     mask-image: linear-gradient(0deg, transparent, #000 27%);
   }
-  .scene--home {
-    --tie-light-position: 79% 62%;
-    background-position: center, 43% 70%;
-  }
+  .portrait::after, .bow-light { right: 17%; transform: translateX(17%); }
   .habitat::after { background: linear-gradient(0deg, #1709045c, #17090485 25%, #17090438 54%, transparent 75%); }
   [data-view=workbench] .habitat { min-height: max(635px, 100svh); }
   [data-view=workbench] .composer-field { display: grid; }
   [data-view=workbench] #feed-button { min-height: 42px; }
-  .pet-actor { --perch: 230px; right: 4%; width: min(89vw, 400px, calc(max(635px, 100svh) - var(--perch) - var(--mast) - 38px)); }
+  .pet-actor { --perch: 230px; right: 4%; width: min(78vw, 350px, calc(max(635px, 100svh) - var(--perch) - var(--mast) - 76px)); }
   .pet-voice { top: auto; bottom: 96%; left: 1%; max-width: 180px; transform: none; }
   .pet-voice-tail { top: auto; right: 11px; bottom: -14px; transform: rotate(90deg); }
   #meals li { grid-template-columns: minmax(0, 1fr) auto; }
@@ -631,16 +767,6 @@ h1 {
 #remaining::-webkit-progress-value { background: var(--tint); }
 #remaining::-moz-progress-bar { background: var(--tint); }
 .mode-controls { pointer-events: auto; }
-#demo-badge {
-  background: #ffce74;
-  color: #321b09;
-  font-size: 12px;
-  line-height: 1.3;
-  font-weight: 800;
-  letter-spacing: .075em;
-  padding: 6px 11px;
-  border-radius: 6px;
-}
 #demo-toggle, #adopt {
   font: 660 14px/1.3 "Bricolage Grotesque", sans-serif;
   min-height: 44px;
@@ -659,8 +785,17 @@ h1 {
 [data-life=worried] .pet-voice { --ink: #792c23; }
 [data-pet-state=healthy] .pet-sprite { background-position: 0 100%; }
 [data-pet-state=healthy] [data-icon=happy] { display: block; }
-[data-life=dead] :is(.pet-actor, .intro, .composer) { display: none; }
-[data-life=dead] .scene { filter: grayscale(.72) brightness(.43); }
+.life-meter .skull, [data-life=dead] .heart { display: none; }
+[data-life=dead] .skull { display: block; }
+[data-view=workbench] .survival { justify-content: center; }
+[data-view=workbench] .mode-controls { position: absolute; right: 0; }
+[data-view=workbench] .life-meter { width: 210px; padding: 12px 16px; }
+[data-view=workbench] #countdown { font-size: 26px; }
+[data-view=workbench] #life-label { font-size: 14px; }
+[data-view=workbench][data-life=dead] .composer,
+[data-view=workbench][data-life=dead]:not([data-fainting]) .pet-actor,
+[data-fainting] .pet-voice { display: none; }
+[data-view=workbench][data-life=dead]:not([data-fainting]) .scene { filter: grayscale(.72) brightness(.43); }
 #memorial {
   position: absolute;
   inset: 0;
@@ -680,18 +815,27 @@ h1 {
 .last-meal span, .last-meal time { font-size: 13px; color: #d8c8e4; }
 #last-message { font-size: 18px; overflow-wrap: anywhere; max-height: 3.9em; overflow: auto; }
 #adopt { background: #98daff; color: #10283a; padding: 12px 25px; border: none; border-radius: 30px; font-size: 16px; }
-[data-life=dead] .habitat { min-height: max(620px,100svh); }
+[data-view=workbench][data-life=dead] .habitat { min-height: max(620px,100svh); }
 @media (max-width: 600px) {
   .survival { inset-inline: 12px; top: var(--mast); }
   .life-meter { padding: 9px 10px; width: 145px; gap: 5px 6px; }
   #countdown { font-size: 17px; }
   #life-label { font-size: 11px; }
-  .mode-controls { flex-direction: column-reverse; gap: 6px; align-items: end; }
   #demo-toggle { gap: 7px; padding-inline: 10px; font-size: 13px; }
-  #demo-badge { font-size: 10px; }
+  [data-view=workbench] .life-meter { width: 170px; padding: 9px 10px; }
+  [data-view=workbench] #countdown { font-size: 21px; }
+  [data-view=workbench] #life-label { font-size: 12px; }
   #last-message { font-size: 16px; }
 }
+@media (max-width: 540px) {
+  #demo-toggle { flex-direction: column; padding: 6px; font-size: 11px; gap: 3px; }
+}
+@media (max-width: 360px) {
+  [data-view=workbench] .life-meter { width: 158px; }
+  #demo-toggle { font-size: 0; gap: 0; }
+}
 @media (prefers-reduced-motion: no-preference) {
+  #demo-toggle span::after { transition: transform 265ms cubic-bezier(.28, 1.2, .48, 1.04); }
   [data-pet-state=worried] .pet-body { animation: tremble .55s steps(2) infinite; }
   .ghost { animation: drift 2.4s ease-in-out infinite; }
   @keyframes tremble { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
