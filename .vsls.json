@@ -1,0 +1,3 @@
+{
+  "excludeFiles": [".git", ".git/**", "data", "data/**", "node_modules", "node_modules/**", ".env", ".env.*"]
+}

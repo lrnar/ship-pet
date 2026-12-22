@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node scripts/demo.mjs",
+    "dev": "node scripts/demo.mjs --watch",
     "feed": "node scripts/demo.mjs --feed",
     "test": "node scripts/verify.mjs"
   }

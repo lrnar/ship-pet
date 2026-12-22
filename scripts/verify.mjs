@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { appendFile, copyFile, cp, mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const serverPath = fileURLToPath(new URL('../server.mjs', import.meta.url));
 const temp = await mkdtemp(join(tmpdir(), 'ship-pet-verify-'));
+const app = join(temp, 'app');
+const web = join(app, 'public');
+const serverPath = join(app, 'server.mjs');
 const repo = join(temp, 'ship-pet-fixture');
 const statePath = join(temp, 'pet-state.json');
 const hooks = join(temp, 'empty-hooks');
@@ -126,6 +128,9 @@ function checkState(state, revision, meals, events) {
 try {
   await mkdir(repo);
   await mkdir(hooks);
+  await mkdir(app);
+  await copyFile(fileURLToPath(new URL('../server.mjs', import.meta.url)), serverPath);
+  await cp(fileURLToPath(new URL('../public/', import.meta.url)), web, { recursive: true });
   git('init', '--quiet', '--template=', '--initial-branch=main');
   commit('History before Ship Pet');
   commit('More existing history');
@@ -133,6 +138,11 @@ try {
   const baseline = await launch();
   assert.ok(Number.isInteger(baseline.revision) && baseline.revision >= 0);
   checkState(baseline, baseline.revision, [], []);
+  assert.equal(typeof baseline.previewVersion, 'string');
+  await appendFile(join(web, 'style.css'), '\n/* Verify a saved edit refreshes the shared preview. */\n');
+  const updatedPreview = await waitFor('the live preview update', state => state.previewVersion !== baseline.previewVersion);
+  checkState(updatedPreview, baseline.revision, [], []);
+  assert.equal((await readState()).previewVersion, updatedPreview.previewVersion);
 
   const first = { ...commit('Serve the first meal'), revision: baseline.revision + 1 };
   const firstFeed = await waitFor('the first meal', state => state.revision >= first.revision, baseline.revision);

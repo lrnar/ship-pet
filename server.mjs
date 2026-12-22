@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
+import { watch as watchDirectory } from 'node:fs'
 import { mkdir, readFile, realpath, rename, unlink, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { homedir } from 'node:os'
@@ -179,6 +180,7 @@ async function start() {
   const key = createHash('sha256').update(repo).digest('hex')
   const file = resolve(values.state ?? join(homedir(), '.ship-pet', key + '.json'))
   let snapshot
+  let previewVersion = randomUUID()
 
   const server = createServer(async (req, res) => {
     const send = (status, body, type = 'text/plain') => {
@@ -197,7 +199,8 @@ async function start() {
       if (url.pathname === '/pet-state') {
         const after = url.searchParams.get('after')
         if (after !== null && (!/^\d+$/.test(after) || !Number.isSafeInteger(Number(after)))) return send(400, 'Invalid revision')
-        return send(200, JSON.stringify(snapshot(after === null ? null : Number(after))), 'application/json')
+        const pet = snapshot(after === null ? null : Number(after))
+        return send(200, JSON.stringify({ ...pet, previewVersion }), 'application/json')
       }
       const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1))
       if (!name.split('/').every(part => /^[\w-][\w.-]*$/.test(part))) return send(404, 'Not found')
@@ -211,6 +214,16 @@ async function start() {
   await once(server, 'listening')
   try {
     snapshot = await watch(repo, file, resolve(values.lines ?? join(here, 'meal-lines.json')))
+    let previewTimer
+    const watcher = watchDirectory(web, { recursive: true, persistent: false }, () => {
+      clearTimeout(previewTimer)
+      previewTimer = setTimeout(() => { previewVersion = randomUUID() }, 80).unref()
+    })
+    watcher.on('error', (error) => console.warn('Preview updates paused:', error.message))
+    server.once('close', () => {
+      clearTimeout(previewTimer)
+      watcher.close()
+    })
     console.log('Ship Pet http://127.0.0.1:' + server.address().port + '/')
   } catch (error) {
     server.close()

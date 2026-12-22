@@ -4,13 +4,38 @@ A pocket-sized pixel pet by **Ship Happens**. Make a real Git commit and watch i
 
 ## Start the demo
 
-With Node.js 22 or later and Git installed, run this in the Ship Pet folder.
+On Windows, double-click **Open Ship Pet.cmd** in this folder. It starts Ship Pet and opens the browser. Keep its terminal window open while you use the app.
+
+With Node.js 22 or later and Git installed, you can also run this from a terminal in the Ship Pet folder.
 
 ```powershell
 npm start
 ```
 
 Open [Ship Pet on your PC](http://127.0.0.1:4173). This command creates and watches a separate toy project in `data/demo-repo`. Keep the server terminal open while you use the app.
+
+## Work together on GitHub
+
+Use one public GitHub repository under **Ship Happens** or either teammate’s account. The owner adds the other teammate as a collaborator with write access. Both teammates clone the same repository, and the `main` branch is the version you submit.
+
+1. Pull the latest `main` and create a branch for your change. Use a name such as `james/pet-motion` or `partner/diary-copy`.
+2. Edit and run `npm test`, then commit and push your branch. For a first push, run `git push -u origin HEAD`.
+3. Open a pull request into `main`. **Files changed** compares your edit with the submission branch. Every push to the branch updates that pull request. The **Verify Ship Pet** check runs automatically.
+4. Merge agreed changes and pull `main` on both laptops. [GitHub Flow guide](https://docs.github.com/en/get-started/using-github/github-flow)
+
+For real-time co-editing, use Live Share from one teammate’s branch, then commit and push the agreed work to the shared GitHub repo. GitHub shares commits when you push them. Live Share shares edits while you type.
+
+### Pair live in one workspace
+
+One teammate hosts this folder in **VS Code Live Share**. Both teammates edit that same workspace and use the host’s running Ship Pet preview.
+
+1. Open this folder in Visual Studio Code. Both teammates need the Microsoft **Live Share** extension and a signed-in account to edit.
+2. On the host, select **Live Share** and send the invitation link privately to your partner. They open the invite, sign in, and join the session with edit access.
+3. If Ship Pet is already open from the Windows launcher, use that server. Otherwise run `npm run dev` in the host’s VS Code terminal or choose **Ship Pet: Start shared preview** under **Terminal → Run Task**.
+4. In Live Share, choose **Share a Server**, enter `4173`, and name it `Ship Pet`. Your partner opens it from **Shared Servers**. The host opens [Ship Pet](http://127.0.0.1:4173).
+5. Save a change in `public/`. Both previews reload automatically. For side-by-side diffs, open **Source Control** in the host VS Code window and select a changed file, or run `git diff` in its terminal.
+
+Work on separate files when you’re experimenting independently. The host can commit agreed changes from Source Control to keep a shared revision history. Keep the host’s editor and server open while pairing. [Microsoft’s Live Share guide](https://learn.microsoft.com/en-us/visualstudio/liveshare/quickstart/share) covers joining and edit access.
 
 ## What the terminal does
 
@@ -38,7 +63,7 @@ git -C data/demo-repo commit -m "Fix the start button"
 2. Make one commit and keep both windows visible. Watch the chomp and point out the matching commit message and short hash in the diary.
 3. Refresh the page. The diary keeps the meal and the pet stays hungry.
 
-[Watch the 13-second backup clip](demo/ship-pet-demo.mp4).
+[Watch the 13-second backup clip of the original prototype](demo/ship-pet-demo.mp4).
 
 James can edit [meal-lines.json](meal-lines.json) with his own lines. New meals use those lines in order and cycle back to the first.
 
@@ -48,7 +73,7 @@ James can edit [meal-lines.json](meal-lines.json) with his own lines. New meals 
 npm test
 ```
 
-The check creates a separate temporary repo and verifies that existing commits are skipped, new commits are fed once, reload and restart preserve meals, and the diary keeps the five most recent entries.
+The check creates a separate temporary repo and verifies that saved UI edits update the shared preview, existing commits are skipped, new commits are fed once, reload and restart preserve meals, and the diary keeps the five most recent entries.
 
 To watch another specific toy repo, pass its root explicitly.
 

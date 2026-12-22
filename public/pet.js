@@ -1,7 +1,7 @@
 const $ = selector => document.querySelector(selector)
 const stage = $('#stage')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-let cursor, meals = [], queue = [], busy = false, mood = 'hungry', start = 0
+let cursor, previewVersion, meals = [], queue = [], busy = false, mood = 'hungry', start = 0
 
 function diary(fresh = false) {
   const list = $('#meals')
@@ -46,7 +46,7 @@ async function feed() {
     state('happy','Yum! ♥','Thanks for the commit!')
     await delay(queue.length ? 1200 : 2850)
   }
-  state('hungry','Got a commit?','Make a commit to feed me!')
+  state('hungry','Got a commit?','Commit to feed me')
   busy = false
 }
 async function poll() {
@@ -54,6 +54,12 @@ async function poll() {
     const result = await fetch('/pet-state'+(cursor == null ? '' : '?after='+cursor), {cache:'no-store',signal:AbortSignal.timeout(6000)})
     if (!result.ok) throw Error()
     const data = await result.json()
+    const previewChanged = previewVersion && data.previewVersion && previewVersion !== data.previewVersion
+    if (previewChanged && !busy) {
+      location.reload()
+      return
+    }
+    if (!previewChanged) previewVersion = data.previewVersion
     $('#repo').classList.toggle('live',data.connected)
     $('#name').textContent = data.connected ? data.repoName : 'Waiting for Git'
     if (cursor == null || data.revision < cursor) {
@@ -75,6 +81,12 @@ poll()
 
 const ctx = $('canvas').getContext('2d')
 const ink='#332339', gold='#ffae4e', cream='#fff1cb', shade='#e47741', pink='#ff8c80'
+function gradient(x1, y1, x2, y2, stops) {
+  const fill = ctx.createLinearGradient(x1, y1, x2, y2)
+  for (const [at, color] of stops) fill.addColorStop(at, color)
+  return fill
+}
+
 function rect(x,y,w,h,c=ink) {
   ctx.fillStyle=c
   ctx.fillRect(Math.round(x),Math.round(y),w,h)
@@ -91,12 +103,12 @@ function mirror(fn) {
   ctx.restore()
 }
 function cloud(x,y) {
-  const p='#e4faff'
-  rect(x,y,40,3,p)
-  rect(x+3,y-4,34,5,'white')
-  rect(x+7,y-8,25,5,'white')
-  rect(x+15,y-12,14,5,'white')
-  rect(x+18,y-14,7,3,'white')
+  const dark='#d261ec', light='#f99de0'
+  rect(x,y,40,3,dark)
+  rect(x+3,y-4,34,5,light)
+  rect(x+7,y-8,25,5,light)
+  rect(x+15,y-12,14,5,light)
+  rect(x+18,y-14,7,3,light)
 }
 function heart(x,y,s) {
   ctx.save()
@@ -108,51 +120,69 @@ function heart(x,y,s) {
   ctx.restore()
 }
 function meadow(t) {
-  rect(0,0,200,160,'#95dfff')
-  rect(0,59,200,50,'#a8eaff')
-  rect(0,77,200,26,'#c6f3ff')
+  const sky = gradient(28,0,156,110,[[0,'#140653'],[.36,'#480acb'],[.65,'#ba16e2'],[.83,'#ff398e'],[1,'#ff8d53']])
+  rect(0,0,200,160,sky)
+  for (let i=0;i<32;i++) {
+    const x=i*57%197+1, y=i*29%70+5
+    rect(x,y,i%5?1:2,1,i%3?'#eddbff94':'#fff4d7db')
+  }
+  for (const [x,y] of [[30,21],[169,29],[56,45],[189,60]]) {
+    rect(x,y-2,1,5,'#fff5f7')
+    rect(x-2,y,5,1,'#fff5f7')
+  }
+  const sun = gradient(0,39,0,91,[[0,'#fff0a2'],[.45,'#ffab59'],[1,'#ff4474']])
+  shape(sun,'M143 40h18v3h6v4h5v5h3v6h2v15h-2v7h-4v5h-6v4h-9v2h-11v-2h-8v-4h-6v-5h-4v-7h-2V58h2v-6h3v-5h5v-4h8z')
+  for (let y=67;y<92;y+=5) rect(126,y,50,1,'#ff5e9e88')
   const drift=Math.round(4*Math.sin(t/4200))
-  cloud(-13+drift,34)
-  cloud(148+drift,47)
-  cloud(23+drift,67)
-  cloud(181+drift,19)
+  cloud(-14+drift,37)
+  cloud(11+drift,67)
+  cloud(173+drift,50)
+  rect(0,87,200,2,'#ffb686b0')
+  rect(0,93,200,2,'#f770bfb0')
+
+  const farHills = gradient(0,83,200,119,[[0,'#361d8d'],[.55,'#4034aa'],[1,'#260c6c']])
+  const nearHills = gradient(0,94,190,123,[[0,'#064e78'],[.5,'#166987'],[1,'#162989']])
   for(let x=0;x<200;x+=3){
     const y=Math.round(90+9*Math.sin(x*.08-2)+4*Math.sin(x*.14))
-    rect(x,y,3,35,'#7cccaa')
-    rect(x,y+3,3,35,'#63bea2')
+    rect(x,y,3,33,farHills)
+    rect(x,y,3,1,'#ff75db66')
   }
   for(let x=-8;x<210;x+=12){
     const y=Math.round(97+6*Math.sin(x*.12))
-    rect(x,y,10,18,'#b4e97a')
-    rect(x-3,y+3,16,18,'#b4e97a')
-    rect(x-4,y+7,17,17,'#79ce77')
+    rect(x,y,10,18,nearHills)
+    rect(x-3,y+3,16,18,nearHills)
+    rect(x-4,y+7,17,17,'#0e4c6a')
   }
-  rect(0,109,200,51,'#d0f481')
-  rect(0,113,200,47,'#aeeb76')
-  rect(0,136,200,24,'#a3e56b')
+  const grass = gradient(35,107,112,161,[[0,'#34e8ae'],[.2,'#18bdab'],[.58,'#158699'],[1,'#1b3a83']])
+  rect(0,109,200,51,grass)
+  rect(0,109,200,2,'#8affc5a3')
   for(let i=0;i<60;i++) {
     const x=i*71%200,y=112+i*19%47
-    const c=i%3?'#88d364':'#dafa90'
+    const c=i%3?'#89ffca48':'#aeffe8a0'
     rect(x,y,4,1,c)
     rect(x+1,y-1,1,1,c)
   }
-  for(const [x,y,c] of [[15,123,'white'],[34,143,'#ff91ad'],[51,137,'white'],[178,131,'white'],[160,149,'#ff91ad'],[192,116,'#ffed64'],[11,152,'#ffed64']]){
-    rect(x,y,2,6,'#48ae61')
-    rect(x-3,y+3,3,2,'#48ae61')
+  for(const [x,y,c] of [[15,123,'#ffd4f4'],[34,143,'#ff60c8'],[51,137,'#c6fff6'],[178,131,'#f9d6ff'],[160,149,'#f57aff'],[192,116,'#ffee91'],[11,152,'#ffee91']]){
+    rect(x,y,2,6,'#0b566e')
+    rect(x-3,y+3,3,2,'#0b566e')
     rect(x-1,y-4,4,8,c)
     rect(x-3,y-2,8,4,c)
-    rect(x,y-1,2,2,'#ffae35')
+    rect(x,y-1,2,2,'#ffb35c')
   }
-  rect(64,124,72,8,'#7acc63')
-  rect(73,122,54,12,'#7acc63')
+  rect(65,124,70,8,'#15396380')
+  rect(75,122,50,12,'#15396350')
 }
 function cat(t,elapsed) {
   const happy=mood==='happy', eating=mood==='eating'
   const bite=eating && elapsed>650 && elapsed<1460
-  const offset=happy ? -Math.abs(Math.sin(elapsed/210))*15 : bite ? 3*Math.sin(elapsed/55) : 1.4*Math.sin(t/500)
+  const bounce = happy ? Math.max(0, Math.sin(elapsed / 187)) * Math.exp(-elapsed / 770) : 0
+  const anticipation = eating && elapsed < 650 ? Math.sin(elapsed / 650 * Math.PI) * .07 : 0
+  const chomp = bite ? Math.sin((elapsed - 650) / 65) * .055 : 0
+  const offset = happy ? -18 * bounce : 1.4 * Math.sin(t / 500)
   ctx.save()
   ctx.translate(100,Math.round(127+offset))
-  ctx.scale(2,2)
+  ctx.scale(2 * (1 + anticipation + chomp - bounce * .04), 2 * (1 - anticipation - chomp + bounce * .06))
+  const fur = gradient(0,-32,0,0,[[0,'#ffd27a'],[.54,'#ffb14d'],[1,'#fd8a44']])
   // Curled tail
   ctx.save()
   ctx.translate(11,-3)
@@ -164,7 +194,7 @@ function cat(t,elapsed) {
   ctx.restore()
   mirror(()=>{
     shape(ink,'M0 -26v-3h5v-1h2v-2h2v-1h5v1h1v2h1v10h1v3h1v8h-1v3h-2v2h-2v4h-2v1H6V0H0z')
-    shape(gold,'M0 -26v-2h5v1h1v-2h2v-2h2v-1h3v1h1v2h1v10h1v3h1v6h-1v3h-2v2h-2v4H0z')
+    shape(fur,'M0 -26v-2h5v1h1v-2h2v-2h2v-1h3v1h1v2h1v10h1v3h1v6h-1v3h-2v2h-2v4H0z')
     shape(shade,'M0 -1v-2h11v-2h3v-2h2v2h-1v1h-2v3h-1v1H6v-1z')
     shape(pink,'M9 -26v-2h2v-2h2v6h-2v-2z')
     rect(13,-20,3,2,shade)
