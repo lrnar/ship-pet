@@ -11,7 +11,7 @@ const temp = await mkdtemp(join(tmpdir(), 'ship-pet-verify-'));
 const app = join(temp, 'app');
 const web = join(app, 'public');
 const serverPath = join(app, 'server.mjs');
-const repo = join(temp, 'ship-pet-fixture');
+const repo = join(app, 'data', 'demo-repo');
 const statePath = join(temp, 'pet-state.json');
 const hooks = join(temp, 'empty-hooks');
 const timeout = 10_000;
@@ -45,9 +45,11 @@ async function getPort() {
   return port;
 }
 
-async function launch() {
+async function launch(demo = false) {
   const port = await getPort();
-  const child = spawn(process.execPath, [serverPath, '--repo', repo, '--state', statePath, '--port', String(port)], {
+  const args = [serverPath, '--repo', repo, '--state', statePath, '--port', String(port)];
+  if (demo) args.push('--demo');
+  const child = spawn(process.execPath, args, {
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   });
@@ -107,7 +109,7 @@ async function waitFor(description, predicate, after) {
 
 function checkState(state, revision, meals, events) {
   assert.equal(state.connected, true);
-  assert.equal(state.repoName, 'ship-pet-fixture');
+  assert.equal(state.repoName, 'demo-repo');
   assert.equal(state.revision, revision);
   assert.equal(state.meals.length, meals.length, 'Diary entry count');
   assert.equal(state.events.length, events.length, 'New event count');
@@ -126,16 +128,25 @@ function checkState(state, revision, meals, events) {
 }
 
 try {
-  await mkdir(repo);
+  await mkdir(repo, { recursive: true });
   await mkdir(hooks);
-  await mkdir(app);
   await copyFile(fileURLToPath(new URL('../server.mjs', import.meta.url)), serverPath);
   await cp(fileURLToPath(new URL('../public/', import.meta.url)), web, { recursive: true });
   git('init', '--quiet', '--template=', '--initial-branch=main');
+  git('config', 'user.name', 'Ship Pet Verify');
+  git('config', 'user.email', 'ship-pet@example.invalid');
   commit('History before Ship Pet');
   commit('More existing history');
 
   const baseline = await launch();
+  const origin = () => `http://127.0.0.1:${instance.port}`;
+  const serve = (headers, message = 'Refine the pixel workshop') => fetch(origin() + '/demo-feed', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify({ message }),
+  });
+  assert.equal(baseline.demoEnabled, false);
+  assert.equal((await serve({ Origin: origin() })).status, 403);
   assert.ok(Number.isInteger(baseline.revision) && baseline.revision >= 0);
   checkState(baseline, baseline.revision, [], []);
   assert.equal(typeof baseline.previewVersion, 'string');
@@ -175,8 +186,24 @@ try {
   checkState(await readState(), sixth.revision, lastFive, []);
 
   await stop();
-  checkState(await launch(), sixth.revision, lastFive, []);
-  console.log('Ship Pet verification passed (history, hydration, restart, ordered batch, offline catch-up, last five).');
+  const demo = await launch(true);
+  checkState(demo, sixth.revision, lastFive, []);
+  assert.equal(demo.demoEnabled, true);
+  assert.equal((await serve()).status, 403);
+  assert.equal((await serve({ Origin: 'https://example.invalid' })).status, 403);
+  assert.equal((await serve({ Origin: origin() }, '   ')).status, 400);
+  assert.equal((await serve({ Origin: origin() }, 'x'.repeat(81))).status, 400);
+  assert.equal((await serve({ Origin: origin() }, 'Line one\nLine two')).status, 400);
+  const response = await serve({ Origin: origin() });
+  assert.equal(response.status, 201);
+  const { hash } = await response.json();
+  assert.equal(git('rev-parse', 'HEAD'), hash);
+  assert.equal(git('rev-parse', 'HEAD^'), sixth.hash);
+  assert.equal(git('rev-parse', 'HEAD^{tree}'), git('rev-parse', sixth.hash + '^{tree}'));
+  const buttonMeal = { hash, message: 'Refine the pixel workshop', revision: sixth.revision + 1 };
+  const mealState = await waitFor('the browser demo meal', state => state.revision === buttonMeal.revision, sixth.revision);
+  checkState(mealState, buttonMeal.revision, [buttonMeal, ...lastFive.slice(0, 4)], [buttonMeal]);
+  console.log('Ship Pet verification passed (browser demo, history, hydration, restart, ordered batch, offline catch-up, last five).');
 } finally {
   await stop();
   await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });

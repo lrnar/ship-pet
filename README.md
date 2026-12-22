@@ -14,6 +14,8 @@ npm start
 
 Open [Ship Pet on your PC](http://127.0.0.1:4173). This command creates and watches a separate toy project in `data/demo-repo`. Keep the server terminal open while you use the app.
 
+On the home screen, start typing a commit message. The field moves into the center of the pixel workshop. Choose **Commit & feed** to make a Git commit with your message in the demo repo and see its hash appear in the diary. You can also make a commit in the demo repo from a terminal.
+
 ## Work together on GitHub
 
 Use one public GitHub repository under **Ship Happens** or either teammate’s account. The owner adds the other teammate as a collaborator with write access. Both teammates clone the same repository, and the `main` branch is the version you submit.
@@ -41,7 +43,7 @@ Work on separate files when you’re experimenting independently. The host can c
 
 The terminal is where you type commands for your computer. The first terminal runs Ship Pet. A second terminal, opened in the same Ship Pet folder, is where James makes the Git commit that feeds the pet.
 
-For the quickest demo, run this after the pet shows it is watching the repo.
+To feed the pet from a terminal, run this after the pet shows it is watching the repo.
 
 ```powershell
 npm run feed -- "Fix the start button"
@@ -59,7 +61,7 @@ git -C data/demo-repo commit -m "Fix the start button"
 
 ## Showcase
 
-1. Put the second terminal on the left and the browser on the right. Start with the pet visibly hungry.
+1. Put the second terminal on the left and the browser on the right. Start typing a message to enter the workshop and leave the kitten hungry.
 2. Make one commit and keep both windows visible. Watch the chomp and point out the matching commit message and short hash in the diary.
 3. Refresh the page. The diary keeps the meal and the pet stays hungry.
 
@@ -73,10 +75,20 @@ James can edit [meal-lines.json](meal-lines.json) with his own lines. New meals 
 npm test
 ```
 
-The check creates a separate temporary repo and verifies that saved UI edits update the shared preview, existing commits are skipped, new commits are fed once, reload and restart preserve meals, and the diary keeps the five most recent entries.
+The check creates a separate temporary repo and verifies that the dashboard can make a demo commit, saved UI edits update the shared preview, new commits are fed once, reload and restart preserve meals, and the diary keeps the five most recent entries.
 
 To watch another specific toy repo, pass its root explicitly.
 
 ```powershell
 node server.mjs --repo "C:\path\to\toy-repo"
 ```
+
+## Artwork and textures
+
+The home portrait, pixel room, and kitten pose sheet are original ImageGen assets. The portrait prompt called for a ginger kitten in a blue bow tie on the right, warm editorial lighting, and dark space for the interface. The room prompt called for an amber-lit oak workshop with receding floor tiles and a separate foreground. The pose sheet prompt kept the ginger tabby and blue bow tie in four crisp, chunky pixel poses: hungry, waiting, eating, and happy.
+
+The built-in dark tab bar uses the Frost Veil proportions from Charles Liquid Glass on top of live page content. Its blur and translucent rim layer follow [Apple’s Liquid Glass material guidance](https://developer.apple.com/design/human-interface-guidelines/materials). Reduced-motion and reduced-transparency preferences have corresponding display modes.
+
+The finished workshop button and panel surfaces incorporate the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The original texture file is not distributed with Ship Pet.
+
+Bricolage Grotesque is included under its [SIL Open Font License](public/fonts/OFL.txt).

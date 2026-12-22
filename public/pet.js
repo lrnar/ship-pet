@@ -1,10 +1,135 @@
 const $ = selector => document.querySelector(selector)
 const stage = $('#stage')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-let cursor, previewVersion, meals = [], queue = [], busy = false, mood = 'hungry', start = 0
+const form = $('#commit-form')
+const workshopLink = $('#workshop-link')
+const messageInput = $('#commit-message')
+const feedButton = $('#feed-button')
+const feedback = $('#start-feedback')
+const habitat = $('.habitat')
+const petActor = $('.pet-actor')
+const dock = $('.dock')
+const selection = $('.dock-selection')
+const homeTab = $('#home-tab')
+const workshopTab = $('#workshop-tab')
+const moves = new WeakMap()
+let cursor, previewVersion, meals = [], queue = [], busy = false
+let canFeed = false, sending = false, pendingMeal, mealTimeout
+let pointerFrame, pointerX, pointerY
+
+function stopMove(element) {
+  moves.get(element)?.cancel()
+  moves.delete(element)
+  delete element.dataset.moving
+}
+
+function moveFrom(element, anchor, before) {
+  if (!before?.width || before.bottom <= 0 || before.top >= innerHeight) return
+  const after = anchor.getBoundingClientRect()
+  const x = before.left - after.left
+  const y = before.top - after.top
+  if (!after.width || Math.abs(x) + Math.abs(y) < 1) return
+
+  element.dataset.moving = ''
+  const motion = element.animate([
+    { transform: `translate(${x}px, ${y}px)` },
+    { transform: 'none' },
+  ], { duration: 210, easing: 'cubic-bezier(.2, .75, .25, 1)' })
+  moves.set(element, motion)
+  motion.finished.then(() => {
+    if (moves.get(element) === motion) stopMove(element)
+  }, () => {})
+}
+
+function showView(view, animate = true) {
+  if (stage.dataset.view === view) return
+  const motion = animate && !reduced.matches
+  const oldInput = motion && messageInput.getBoundingClientRect()
+  const oldSelection = motion && selection.getBoundingClientRect()
+  stopMove(form)
+  stopMove(selection)
+
+  stage.dataset.view = view
+  dock.dataset.active = view
+  const selected = view === 'home' ? homeTab : workshopTab
+  const previous = view === 'home' ? workshopTab : homeTab
+  previous.removeAttribute('aria-current')
+  selected.setAttribute('aria-current', 'page')
+  if (view === 'home') resetPetOffset()
+
+  moveFrom(form, messageInput, oldInput)
+  moveFrom(selection, selection, oldSelection)
+}
+
+function syncView(animate) {
+  showView(location.hash === '#workbench' ? 'workbench' : 'home', animate)
+}
+
+syncView(false)
+window.addEventListener('popstate', () => syncView(true))
+
+function openWorkbench() {
+  if (location.hash !== '#workbench') {
+    history.pushState({ shipWorkbench: true }, '', '#workbench')
+    showView('workbench')
+  }
+}
+
+function enterWorkbench() {
+  if (messageInput.value.trim()) openWorkbench()
+  updateFeedButton()
+}
+
+messageInput.addEventListener('input', event => {
+  if (!event.isComposing) enterWorkbench()
+})
+messageInput.addEventListener('compositionend', enterWorkbench)
+workshopLink.addEventListener('click', event => {
+  event.preventDefault()
+  openWorkbench()
+})
+workshopTab.addEventListener('click', event => {
+  event.preventDefault()
+  openWorkbench()
+  if (window.scrollY > 0) window.scrollTo(0, 0)
+})
+
+homeTab.addEventListener('click', event => {
+  event.preventDefault()
+  if (location.hash !== '#workbench') return
+  if (history.state?.shipWorkbench) {
+    history.back()
+  } else {
+    history.replaceState(null, '', location.pathname + location.search)
+    showView('home')
+  }
+})
+
+const finePointer = matchMedia('(hover: hover) and (pointer: fine)')
+function resetPetOffset() {
+  cancelAnimationFrame(pointerFrame)
+  pointerFrame = undefined
+  petActor.style.removeProperty('translate')
+}
+
+habitat.addEventListener('pointermove', event => {
+  if (stage.dataset.view !== 'workbench' || !finePointer.matches || reduced.matches) return
+  pointerX = event.clientX
+  pointerY = event.clientY
+  if (pointerFrame != null) return
+  pointerFrame = requestAnimationFrame(() => {
+    pointerFrame = undefined
+    const bounds = habitat.getBoundingClientRect()
+    const x = (pointerX - bounds.left) / bounds.width - .5
+    const y = (pointerY - bounds.top) / bounds.height - .5
+    petActor.style.translate = `${x * 10}px ${y * 7}px`
+  })
+}, { passive: true })
+habitat.addEventListener('pointerleave', resetPetOffset)
 
 function diary(fresh = false) {
   const list = $('#meals')
+  $('#empty').hidden = meals.length > 0
   list.replaceChildren()
   for (const meal of meals) {
     const row = document.createElement('li')
@@ -22,32 +147,94 @@ function diary(fresh = false) {
     if (fresh && !list.children.length) row.className = 'fresh'
     list.append(row)
   }
+  if (pendingMeal && meals.some(meal => meal.hash === pendingMeal)) {
+    finishDemoMeal()
+  }
 }
 
-function state(next, text, hint) {
-  stage.dataset.petState = mood = next
-  start = performance.now()
-  $('#mood').textContent = next[0].toUpperCase()+next.slice(1)
-  $('#bubble').textContent = text
+function updateFeedButton() {
+  feedButton.disabled = !canFeed || !messageInput.value.trim() || sending || !!pendingMeal || busy
+  const label = $('#feed-label')
+  const next = sending ? 'Making a commit…' : pendingMeal || busy ? 'Serving a meal…' : 'Commit & feed'
+  if (label.textContent !== next) label.textContent = next
+}
+
+function finishDemoMeal(message = '') {
+  clearTimeout(mealTimeout)
+  pendingMeal = undefined
+  feedback.textContent = message
+  if (message && !busy) state('hungry')
+  updateFeedButton()
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault()
+  if (feedButton.disabled || stage.dataset.view !== 'workbench') return
+  const message = messageInput.value.trim()
+  sending = true
+  feedback.textContent = ''
+  state('waiting')
+  updateFeedButton()
+  try {
+    const result = await fetch('/demo-feed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message }),
+      signal: AbortSignal.timeout(8000),
+    })
+    if (!result.ok) throw Error()
+    const { hash } = await result.json()
+    if (messageInput.value.trim() === message) messageInput.value = ''
+    if (!meals.some(meal => meal.hash === hash)) {
+      pendingMeal = hash
+      mealTimeout = setTimeout(() => {
+        finishDemoMeal('The diary is still waiting for Git. Check the connection above.')
+      }, 12000)
+    }
+  } catch {
+    feedback.textContent = 'Could not confirm the demo commit. Check the diary and try again.'
+    if (!busy) state('hungry')
+  } finally {
+    sending = false
+    updateFeedButton()
+  }
+})
+
+const moods = {
+  hungry: ['Hungry', 'Got a commit for me?', 'The hungry kitten slouches with drooping ears'],
+  waiting: ['Waiting for Git', 'I smell a commit.', 'The kitten perks up and leans forward'],
+  eating: ['Eating', 'Chomp!', 'The kitten leans in and takes a bite with its eyes closed'],
+  happy: ['Happy', 'That hit the spot!', 'The happy kitten sits upright and lifts a paw'],
+}
+
+function state(next, hint = '') {
+  const [title, line, description] = moods[next]
+  stage.dataset.petState = next
+  $('#mood').textContent = title
+  $('#pet-line').textContent = line
+  $('.pet-sprite').setAttribute('aria-label', description)
   $('#hint').textContent = hint
+  playReaction(next)
 }
 const delay = ms => new Promise(resolve => setTimeout(resolve,ms))
 async function feed() {
   if (busy || !queue.length) return
   busy = true
+  updateFeedButton()
   while (queue.length) {
     const meal = queue.shift()
-    state('eating','Nom nom nom!', 'Munching on '+meal.hash.slice(0,7))
+    state('eating', 'Commit ' + meal.hash.slice(0, 7))
     await delay(850)
     meals = [meal,...meals].slice(0,5)
     diary(true)
     $('#announce').textContent = 'Ate '+meal.message+'. '+meal.line
     await delay(850)
-    state('happy','Yum! ♥','Thanks for the commit!')
+    state('happy')
     await delay(queue.length ? 1200 : 2850)
   }
-  state('hungry','Got a commit?','Commit to feed me')
+  state('hungry')
   busy = false
+  updateFeedButton()
 }
 async function poll() {
   try {
@@ -55,13 +242,24 @@ async function poll() {
     if (!result.ok) throw Error()
     const data = await result.json()
     const previewChanged = previewVersion && data.previewVersion && previewVersion !== data.previewVersion
-    if (previewChanged && !busy) {
+    if (previewChanged && !busy && !sending && !pendingMeal) {
       location.reload()
       return
     }
     if (!previewChanged) previewVersion = data.previewVersion
     $('#repo').classList.toggle('live',data.connected)
-    $('#name').textContent = data.connected ? data.repoName : 'Waiting for Git'
+    const repoName = $('#name')
+    const name = data.connected ? data.repoName : 'Waiting for Git'
+    if (repoName.textContent !== name) repoName.textContent = name
+    canFeed = data.connected && data.demoEnabled
+    form.hidden = !data.demoEnabled
+    workshopLink.hidden = data.demoEnabled
+    if (!data.demoEnabled) {
+      const copy = $('#start-copy')
+      const instruction = 'Make a Git commit in ' + data.repoName + ' to feed the kitten.'
+      if (copy.textContent !== instruction) copy.textContent = instruction
+    }
+    updateFeedButton()
     if (cursor == null || data.revision < cursor) {
       meals = data.meals.slice(0,5)
       diary()
@@ -73,201 +271,74 @@ async function poll() {
   } catch {
     $('#repo').classList.remove('live')
     $('#name').textContent = 'Reconnecting…'
+    canFeed = false
+    updateFeedButton()
   } finally {
     setTimeout(poll,1000)
   }
 }
 poll()
 
-const ctx = $('canvas').getContext('2d')
-const ink='#332339', gold='#ffae4e', cream='#fff1cb', shade='#e47741', pink='#ff8c80'
-function gradient(x1, y1, x2, y2, stops) {
-  const fill = ctx.createLinearGradient(x1, y1, x2, y2)
-  for (const [at, color] of stops) fill.addColorStop(at, color)
-  return fill
+const canvas = $('canvas')
+const ctx = canvas.getContext('2d')
+const muzzle = { x: 59, y: 136 }
+let reactionFrame
+
+function spark(x, y, radius) {
+  ctx.fillRect(x - radius, y - 1, radius * 2, 2)
+  ctx.fillRect(x - 1, y - radius, 2, radius * 2)
 }
 
-function rect(x,y,w,h,c=ink) {
-  ctx.fillStyle=c
-  ctx.fillRect(Math.round(x),Math.round(y),w,h)
-}
-function shape(color, path) {
-  ctx.fillStyle=color
-  ctx.fill(new Path2D(path))
-}
-function mirror(fn) {
-  fn()
+function drawCommit(x, y, size) {
   ctx.save()
-  ctx.scale(-1,1)
-  fn()
+  ctx.translate(x, y)
+  ctx.scale(size, size)
+  ctx.fillStyle = '#11364f'
+  ctx.fillRect(-12, -9, 24, 18)
+  ctx.fillRect(-9, -12, 18, 24)
+  ctx.fillStyle = '#85cffe'
+  ctx.fillRect(-9, -8, 18, 16)
+  ctx.fillRect(-7, -10, 14, 20)
+  ctx.fillStyle = '#176090'
+  ctx.fillRect(-7, -1, 14, 2)
+  ctx.fillRect(-2, -4, 4, 8)
+  ctx.fillRect(-4, -2, 8, 4)
   ctx.restore()
 }
-function cloud(x,y) {
-  const dark='#d261ec', light='#f99de0'
-  rect(x,y,40,3,dark)
-  rect(x+3,y-4,34,5,light)
-  rect(x+7,y-8,25,5,light)
-  rect(x+15,y-12,14,5,light)
-  rect(x+18,y-14,7,3,light)
-}
-function heart(x,y,s) {
-  ctx.save()
-  ctx.translate(x,y)
-  ctx.scale(s,s)
-  shape(ink,'M1 0h3v1h1V0h3v1h1v4H8v1H7v1H6v1H5v1H4V8H3V7H2V6H1V5H0V1h1z')
-  shape('#ff6076','M1 1h3v1h1V1h3v4H7v1H6v1H5v1H4V7H3V6H2V5H1z')
-  rect(2,2,1,1,'white')
-  ctx.restore()
-}
-function meadow(t) {
-  const sky = gradient(28,0,156,110,[[0,'#140653'],[.36,'#480acb'],[.65,'#ba16e2'],[.83,'#ff398e'],[1,'#ff8d53']])
-  rect(0,0,200,160,sky)
-  for (let i=0;i<32;i++) {
-    const x=i*57%197+1, y=i*29%70+5
-    rect(x,y,i%5?1:2,1,i%3?'#eddbff94':'#fff4d7db')
-  }
-  for (const [x,y] of [[30,21],[169,29],[56,45],[189,60]]) {
-    rect(x,y-2,1,5,'#fff5f7')
-    rect(x-2,y,5,1,'#fff5f7')
-  }
-  const sun = gradient(0,39,0,91,[[0,'#fff0a2'],[.45,'#ffab59'],[1,'#ff4474']])
-  shape(sun,'M143 40h18v3h6v4h5v5h3v6h2v15h-2v7h-4v5h-6v4h-9v2h-11v-2h-8v-4h-6v-5h-4v-7h-2V58h2v-6h3v-5h5v-4h8z')
-  for (let y=67;y<92;y+=5) rect(126,y,50,1,'#ff5e9e88')
-  const drift=Math.round(4*Math.sin(t/4200))
-  cloud(-14+drift,37)
-  cloud(11+drift,67)
-  cloud(173+drift,50)
-  rect(0,87,200,2,'#ffb686b0')
-  rect(0,93,200,2,'#f770bfb0')
 
-  const farHills = gradient(0,83,200,119,[[0,'#361d8d'],[.55,'#4034aa'],[1,'#260c6c']])
-  const nearHills = gradient(0,94,190,123,[[0,'#064e78'],[.5,'#166987'],[1,'#162989']])
-  for(let x=0;x<200;x+=3){
-    const y=Math.round(90+9*Math.sin(x*.08-2)+4*Math.sin(x*.14))
-    rect(x,y,3,33,farHills)
-    rect(x,y,3,1,'#ff75db66')
+function playReaction(next) {
+  cancelAnimationFrame(reactionFrame)
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  if (next === 'hungry' || next === 'waiting') return
+
+  if (reduced.matches) {
+    if (next === 'eating') drawCommit(muzzle.x, muzzle.y + 20, .75)
+    return
   }
-  for(let x=-8;x<210;x+=12){
-    const y=Math.round(97+6*Math.sin(x*.12))
-    rect(x,y,10,18,nearHills)
-    rect(x-3,y+3,16,18,nearHills)
-    rect(x-4,y+7,17,17,'#0e4c6a')
-  }
-  const grass = gradient(35,107,112,161,[[0,'#34e8ae'],[.2,'#18bdab'],[.58,'#158699'],[1,'#1b3a83']])
-  rect(0,109,200,51,grass)
-  rect(0,109,200,2,'#8affc5a3')
-  for(let i=0;i<60;i++) {
-    const x=i*71%200,y=112+i*19%47
-    const c=i%3?'#89ffca48':'#aeffe8a0'
-    rect(x,y,4,1,c)
-    rect(x+1,y-1,1,1,c)
-  }
-  for(const [x,y,c] of [[15,123,'#ffd4f4'],[34,143,'#ff60c8'],[51,137,'#c6fff6'],[178,131,'#f9d6ff'],[160,149,'#f57aff'],[192,116,'#ffee91'],[11,152,'#ffee91']]){
-    rect(x,y,2,6,'#0b566e')
-    rect(x-3,y+3,3,2,'#0b566e')
-    rect(x-1,y-4,4,8,c)
-    rect(x-3,y-2,8,4,c)
-    rect(x,y-1,2,2,'#ffb35c')
-  }
-  rect(65,124,70,8,'#15396380')
-  rect(75,122,50,12,'#15396350')
-}
-function cat(t,elapsed) {
-  const happy=mood==='happy', eating=mood==='eating'
-  const bite=eating && elapsed>650 && elapsed<1460
-  const bounce = happy ? Math.max(0, Math.sin(elapsed / 187)) * Math.exp(-elapsed / 770) : 0
-  const anticipation = eating && elapsed < 650 ? Math.sin(elapsed / 650 * Math.PI) * .07 : 0
-  const chomp = bite ? Math.sin((elapsed - 650) / 65) * .055 : 0
-  const offset = happy ? -18 * bounce : 1.4 * Math.sin(t / 500)
-  ctx.save()
-  ctx.translate(100,Math.round(127+offset))
-  ctx.scale(2 * (1 + anticipation + chomp - bounce * .04), 2 * (1 - anticipation - chomp + bounce * .06))
-  const fur = gradient(0,-32,0,0,[[0,'#ffd27a'],[.54,'#ffb14d'],[1,'#fd8a44']])
-  // Curled tail
-  ctx.save()
-  ctx.translate(11,-3)
-  ctx.rotate(Math.sin(t/320)*.12)
-  shape(ink,'M0 0v-6h5v-2H4v-6h1v-1h5v1h1v2h1v8h-1v2H9v2H7v1H0z')
-  shape(gold,'M1 -1v-4h5v-4H5v-5h5v2h1v8h-1v2H8v1z')
-  rect(5,-14,5,4,cream)
-  rect(6,-8,5,2,shade)
-  ctx.restore()
-  mirror(()=>{
-    shape(ink,'M0 -26v-3h5v-1h2v-2h2v-1h5v1h1v2h1v10h1v3h1v8h-1v3h-2v2h-2v4h-2v1H6V0H0z')
-    shape(fur,'M0 -26v-2h5v1h1v-2h2v-2h2v-1h3v1h1v2h1v10h1v3h1v6h-1v3h-2v2h-2v4H0z')
-    shape(shade,'M0 -1v-2h11v-2h3v-2h2v2h-1v1h-2v3h-1v1H6v-1z')
-    shape(pink,'M9 -26v-2h2v-2h2v6h-2v-2z')
-    rect(13,-20,3,2,shade)
-    rect(14,-17,3,1,shade)
-    rect(3,-28,2,4,shade)
-    shape(cream,'M0 -15h3v1h2v2h2v2h2v3h1v4H0z')
-    shape(ink,'M5 0v-5h1v-1h5v1h1v5z')
-    rect(6,-5,5,5,cream)
-    rect(6,-5,5,2,gold)
-    rect(9,-2,1,2,'#e7ba91')
-    rect(9,-13,5,2,pink)
-    if(happy || bite) {
-      rect(5,-17,5,2)
-      rect(6,-18,3,1)
-      rect(5,-15,1,1)
-      rect(9,-15,1,1)
-    } else if(t%3900>3750) rect(5,-16,5,1)
-    else {
-      rect(5,-19,5,5)
-      rect(6,-20,3,7)
-      rect(6,-19,2,2,'white')
-      rect(8,-15,1,1,'#a88993')
+
+  const started = performance.now()
+  function frame(now) {
+    const elapsed = now - started
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    if (elapsed >= 1200) return
+
+    if (next === 'eating' && elapsed < 640) {
+      const progress = elapsed / 640
+      drawCommit(muzzle.x + 44 * (1 - progress), muzzle.y - 77 * (1 - progress ** 2), 1 - .46 * progress)
+    } else {
+      const progress = next === 'eating' ? (elapsed - 640) / 560 : elapsed / 1200
+      ctx.globalAlpha = 1 - progress
+      const spread = 12 + progress * 30
+      ctx.fillStyle = '#85cffe'
+      spark(muzzle.x - spread, muzzle.y - spread * .64, 3)
+      spark(muzzle.x + spread, muzzle.y - spread * .95, 4)
+      ctx.fillStyle = '#ffd4a6'
+      spark(muzzle.x + spread * .7, muzzle.y + spread * .45, 2)
+      ctx.globalAlpha = 1
     }
-  })
-  rect(-1,-28,2,6,shade)
-  if(happy || eating) {
-    const height=bite && Math.sin(elapsed/55)>0 ? 2 : 6
-    rect(-4,-13,8,height)
-    rect(-3,-13+height,6,1)
-    if(height>2) rect(-2,-9,4,2,pink)
-  } else {
-    rect(-1,-13,2,2)
-    rect(-3,-11,2,1)
-    rect(1,-11,2,1)
+
+    reactionFrame = requestAnimationFrame(frame)
   }
-  // Sprout
-  shape(ink,'M-1 -28v-4h-5v-1h-2v-2h-1v-4h6v1h2v2h2v-2h2v-2h7v5H9v2H7v1H2v4z')
-  shape('#8de45c','M-8 -38h5v1h1v2h1v2h-5v-1h-1v-2h-1zM1 -33v-3h1v-1h2v-2h5v4H7v2z')
-  rect(0,-35,1,6,'#54b85c')
-  rect(4,-38,4,1,'#e6ffa0')
-  ctx.restore()
-  if(happy){
-    heart(45,66+offset,2)
-    heart(141,51-offset,2)
-    heart(151,82+offset,1)
-  }
-  if(eating && elapsed<870) {
-    ctx.save()
-    ctx.translate(100,Math.round(47+58*Math.min(1,(elapsed/760)**2)))
-    const size=elapsed<760?2:1
-    ctx.scale(size,size)
-    mirror(()=>{
-      shape(ink,'M0 -8h4v1h2v2h2v10H6v2H4v1H0z')
-      shape('#e68c46','M0 -7h4v1h1v2h2v8H5v2H3v1H0z')
-      rect(0,-5,5,9,'#ffce70')
-    })
-    for(const [x,y] of [[-4,-4],[1,-5],[3,0],[-2,-1],[-4,3],[1,4]]) rect(x,y,2,2,'#804036')
-    ctx.restore()
-  } else if(bite){
-    for(let j=0;j<8;j++) {
-      const d=(elapsed+j*41)%320/320
-      rect(100+(j%2?1:-1)*(6+25*d),103-10*Math.sin(d*Math.PI)+12*d,3,3,j%3?'#ffdc73':ink)
-    }
-  }
+
+  reactionFrame = requestAnimationFrame(frame)
 }
-let last = -100
-function draw(now) {
-  requestAnimationFrame(draw)
-  if(now-last < 50) return
-  last=now
-  const t=reduced.matches?0:now
-  ctx.setTransform(3,0,0,3,0,0)
-  meadow(t)
-  cat(t,reduced.matches ? (now-start<850?570:1020) : now-start)
-}
-requestAnimationFrame(draw)
