@@ -85,7 +85,9 @@ node server.mjs --repo "C:\path\to\toy-repo"
 
 ## Artwork and textures
 
-The home portrait and pixel workshop are original ImageGen assets. The portrait prompt called for a ginger kitten in a blue bow tie on the right, warm editorial lighting, and dark space for the interface. The workshop prompt kept that kitten and composition, using fine pixel clusters, layered scenery, and a tiled floor receding in perspective.
+The home portrait, pixel room, and kitten pose sheet are original ImageGen assets. The portrait prompt called for a ginger kitten in a blue bow tie on the right, warm editorial lighting, and dark space for the interface. The room prompt called for an amber-lit oak workshop with receding floor tiles and a separate foreground. The pose sheet prompt kept the ginger tabby and blue bow tie in four crisp, chunky pixel poses: hungry, waiting, eating, and happy.
+
+The built-in dark tab bar uses the Frost Veil proportions from Charles Liquid Glass on top of live page content. Its blur and translucent rim layer follow [Apple’s Liquid Glass material guidance](https://developer.apple.com/design/human-interface-guidelines/materials). Reduced-motion and reduced-transparency preferences have corresponding display modes.
 
 The finished workshop button and panel surfaces incorporate the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The original texture file is not distributed with Ship Pet.
 

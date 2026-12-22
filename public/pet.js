@@ -6,13 +6,24 @@ const workshopLink = $('#workshop-link')
 const messageInput = $('#commit-message')
 const feedButton = $('#feed-button')
 const feedback = $('#start-feedback')
+const habitat = $('.habitat')
 const workshop = $('.scene--workbench')
+const tabs = $('#app-tabs')
+const homeTab = $('#home-tab')
+const workshopTab = $('#workshop-tab')
 let cursor, previewVersion, meals = [], queue = [], busy = false
 let canFeed = false, sending = false, pendingMeal, mealTimeout
 
 function showView(view, animate = true) {
   if (stage.dataset.view === view) return
-  const update = () => { stage.dataset.view = view }
+  const update = () => {
+    stage.dataset.view = view
+    tabs.dataset.active = view
+    const selected = view === 'home' ? homeTab : workshopTab
+    const previous = view === 'home' ? workshopTab : homeTab
+    previous.removeAttribute('aria-current')
+    selected.setAttribute('aria-current', 'page')
+  }
   if (animate && !reduced.matches && document.startViewTransition) {
     document.startViewTransition(update).finished.catch(() => {})
   } else {
@@ -47,8 +58,15 @@ workshopLink.addEventListener('click', event => {
   event.preventDefault()
   openWorkbench()
 })
+workshopTab.addEventListener('click', event => {
+  event.preventDefault()
+  openWorkbench()
+  if (window.scrollY > 0) window.scrollTo(0, 0)
+})
 
-$('#home-button').addEventListener('click', () => {
+homeTab.addEventListener('click', event => {
+  event.preventDefault()
+  if (location.hash !== '#workbench') return
   if (history.state?.shipWorkbench) {
     history.back()
   } else {
@@ -58,19 +76,19 @@ $('#home-button').addEventListener('click', () => {
 })
 
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)')
-$('.habitat').addEventListener('pointermove', event => {
+habitat.addEventListener('pointermove', event => {
   if (stage.dataset.view !== 'workbench' || !finePointer.matches || reduced.matches) return
   const bounds = workshop.getBoundingClientRect()
   const x = (event.clientX - bounds.left) / bounds.width - .5
   const y = (event.clientY - bounds.top) / bounds.height - .5
-  workshop.style.setProperty('--far-x', `${x * 3}px`)
-  workshop.style.setProperty('--far-y', `${y * 3}px`)
-  workshop.style.setProperty('--near-x', `${x * 10}px`)
-  workshop.style.setProperty('--near-y', `${y * 7}px`)
+  habitat.style.setProperty('--far-x', `${x * 3}px`)
+  habitat.style.setProperty('--far-y', `${y * 3}px`)
+  habitat.style.setProperty('--near-x', `${x * 10}px`)
+  habitat.style.setProperty('--near-y', `${y * 7}px`)
 })
-$('.habitat').addEventListener('pointerleave', () => {
+habitat.addEventListener('pointerleave', () => {
   for (const property of ['--far-x', '--far-y', '--near-x', '--near-y']) {
-    workshop.style.removeProperty(property)
+    habitat.style.removeProperty(property)
   }
 })
 
@@ -110,6 +128,7 @@ function finishDemoMeal(message = '') {
   clearTimeout(mealTimeout)
   pendingMeal = undefined
   feedback.textContent = message
+  if (message && !busy) state('hungry')
   updateFeedButton()
 }
 
@@ -119,6 +138,7 @@ form.addEventListener('submit', async event => {
   const message = messageInput.value.trim()
   sending = true
   feedback.textContent = ''
+  state('waiting')
   updateFeedButton()
   try {
     const result = await fetch('/demo-feed', {
@@ -138,15 +158,26 @@ form.addEventListener('submit', async event => {
     }
   } catch {
     feedback.textContent = 'Could not confirm the demo commit. Check the diary and try again.'
+    if (!busy) state('hungry')
   } finally {
     sending = false
     updateFeedButton()
   }
 })
 
+const moods = {
+  hungry: ['Hungry', 'Got a commit for me?', 'The hungry kitten slouches with drooping ears'],
+  waiting: ['Waiting for Git', 'I smell a commit.', 'The kitten perks up and leans forward'],
+  eating: ['Eating', 'Chomp!', 'The kitten leans in and takes a bite with its eyes closed'],
+  happy: ['Happy', 'That hit the spot!', 'The happy kitten sits upright and lifts a paw'],
+}
+
 function state(next, hint = '') {
+  const [title, line, description] = moods[next]
   stage.dataset.petState = next
-  $('#mood').textContent = next[0].toUpperCase()+next.slice(1)
+  $('#mood').textContent = title
+  $('#pet-line').textContent = line
+  $('.pet-sprite').setAttribute('aria-label', description)
   $('#hint').textContent = hint
   playReaction(next)
 }
@@ -211,7 +242,7 @@ poll()
 
 const canvas = $('canvas')
 const ctx = canvas.getContext('2d')
-const muzzle = { x: 255, y: 145 }
+const muzzle = { x: 59, y: 136 }
 let reactionFrame
 
 function spark(x, y, radius) {
@@ -239,7 +270,7 @@ function drawCommit(x, y, size) {
 function playReaction(next) {
   cancelAnimationFrame(reactionFrame)
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  if (next === 'hungry') return
+  if (next === 'hungry' || next === 'waiting') return
 
   if (reduced.matches) {
     if (next === 'eating') drawCommit(muzzle.x, muzzle.y + 20, .75)
