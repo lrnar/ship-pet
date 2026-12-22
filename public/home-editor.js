@@ -29,13 +29,19 @@ async function loadEditor() {
     fetch(new URL('./pet.js', import.meta.url)),
     addEditorStyles(),
   ])
-  if (!response.ok) throw new Error('Workshop code could not be loaded')
+  if (!response.ok) throw new Error('Home code could not be loaded')
   const file = (await response.text()).replace(/\r\n/g, '\n')
-  const start = file.indexOf('function drawClock() {')
-  const end = file.indexOf('\nfunction renderPet(', start)
-  const source = start >= 0 && end > start ? file.slice(start, end).trimEnd() : file.split('\n').slice(0, 16).join('\n')
-  const firstLine = start >= 0 && end > start ? file.slice(0, start).split('\n').length : 1
-  const firstBeat = source.indexOf('\n') + 1
+  // Cycle complete top-level functions, keeping the original file line numbers.
+  const snippets = Array.from(file.matchAll(/^function (\w+)\([^\n]*\) \{[\s\S]*?^\}/gm))
+    .filter(([, name]) => ['drawClock', 'moveComposer', 'openWorkbench', 'diary',
+      'updateFeedButton', 'drawCommit', 'finishDockDrag', 'playReaction'].includes(name))
+    .map(match => ({
+      source: match[0],
+      firstLine: file.slice(0, match.index).split('\n').length,
+    }))
+  if (!snippets.length) throw new Error('No pet functions found')
+  let current = 0
+  let { source, firstLine } = snippets[current]
 
   editor.defineTheme('ship-pet-workshop', {
     base: 'vs-dark', inherit: true, rules: [],
@@ -53,7 +59,7 @@ async function loadEditor() {
     model, theme: 'ship-pet-workshop', readOnly: true, domReadOnly: true,
     automaticLayout: true, minimap: { enabled: false }, folding: false,
     lineNumbers: line => String(firstLine + line - 1),
-    lineNumbersMinChars: 3, lineDecorationsWidth: 8,
+    lineNumbersMinChars: 3, lineDecorationsWidth: 6, wordWrap: 'on',
     renderLineHighlight: 'line', renderLineHighlightOnlyWhenFocus: false,
     padding: { top: 9, bottom: 9 }, scrollBeyondLastLine: false,
     contextmenu: false, links: false, occurrencesHighlight: 'off',
@@ -71,13 +77,9 @@ async function loadEditor() {
 
   let offset = 0
   let timer
-  const isPlaying = () => visible && !document.hidden && stage.dataset.view === 'workbench' && !reduced.matches
+  const isPlaying = () => visible && !document.hidden && stage.dataset.view === 'home' && !reduced.matches
 
   function paint(target) {
-    if (target < offset) {
-      model.setValue('')
-      offset = 0
-    }
     const lineNumber = model.getLineCount()
     const column = model.getLineMaxColumn(lineNumber)
     model.applyEdits([{
@@ -89,18 +91,24 @@ async function loadEditor() {
     const position = { lineNumber: lastLine, column: model.getLineMaxColumn(lastLine) }
     view.setPosition(position)
     view.layoutContentWidget(caret)
-    view.revealLineInCenterIfOutsideViewport(position.lineNumber, editor.ScrollType.Immediate)
+    view.revealPositionInCenterIfOutsideViewport(position, editor.ScrollType.Immediate)
   }
 
   function tick() {
     timer = undefined
     if (!isPlaying()) return
-    const next = offset === source.length ? firstBeat : Math.min(source.length, offset + 5)
-    paint(next)
-    timer = setTimeout(tick, offset === source.length ? 8200 : source[offset - 1] === '\n' ? 90 : 42)
+    if (offset === source.length) {
+      current = (current + 1) % snippets.length
+      source = snippets[current].source
+      firstLine = snippets[current].firstLine
+      model.setValue('')
+      offset = 0
+    }
+    paint(offset ? Math.min(source.length, offset + 5) : source.indexOf('\n') + 1)
+    timer = setTimeout(tick, offset === source.length ? 650 : source[offset - 1] === '\n' ? 90 : 42)
   }
 
-  paint(reduced.matches ? source.length : firstBeat)
+  paint(reduced.matches ? source.length : source.indexOf('\n') + 1)
   playback = () => {
     if (reduced.matches) {
       paint(source.length)
@@ -110,7 +118,7 @@ async function loadEditor() {
       clearTimeout(timer)
       timer = undefined
     } else if (timer == null) {
-      timer = setTimeout(tick, offset === source.length ? 1200 : 260)
+      timer = setTimeout(tick, 260)
     }
   }
   new IntersectionObserver(([entry]) => {
@@ -120,9 +128,9 @@ async function loadEditor() {
 }
 
 function syncEditor() {
-  if (stage.dataset.view === 'workbench' && !loading) {
+  if (stage.dataset.view === 'home' && !loading) {
     loading = loadEditor().catch(error => {
-      console.warn('Workshop editor could not start.', error.message)
+      console.warn('Home editor could not start.', error.message)
       scene.hidden = true
     })
   }
@@ -143,7 +151,7 @@ function resetTilt() {
 
 let lastX, lastY
 habitat.addEventListener('pointermove', event => {
-  if (scene.hidden || !tiltEnabled.matches || stage.dataset.view !== 'workbench') return
+  if (scene.hidden || !tiltEnabled.matches || stage.dataset.view !== 'home') return
   lastX = event.clientX
   lastY = event.clientY
   if (pointerFrame != null) return

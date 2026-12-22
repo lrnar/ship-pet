@@ -9,7 +9,7 @@
   <link rel="preload" as="image" href="kitten-poses.webp" fetchpriority="low">
   <script defer src="pet.js"></script>
   <script defer src="glass.js"></script>
-  <script type="module" src="workshop-editor.js"></script>
+  <script type="module" src="home-editor.js"></script>
 </head>
 <body>
   <div class="shell">
@@ -77,18 +77,21 @@
         </form>
 
         <figure class="scene scene--home">
-          <img src="kitten-portrait.webp" width="1536" height="1024" fetchpriority="high"
-            alt="Ginger kitten with a blue bow in warm golden light">
+          <div class="portrait">
+            <div class="editor-scene" aria-hidden="true" inert hidden>
+              <div class="editor-plane">
+                <div class="editor-file">pet.js</div>
+                <div class="editor-code"></div>
+              </div>
+            </div>
+            <img src="kitten-portrait.webp" width="1536" height="1024" fetchpriority="high"
+              alt="Ginger kitten with a blue bow in warm golden light">
+            <div class="bow-light" aria-hidden="true"></div>
+          </div>
         </figure>
         <figure class="scene scene--workbench" aria-label="Pixel kitten's workshop">
           <img class="workshop-room" src="workshop-room.webp" width="768" height="512" decoding="async"
             alt="An amber-lit pixel workshop with a wood counter and a tiled floor">
-        </figure>
-        <figure class="editor-scene" aria-hidden="true" inert hidden>
-          <div class="editor-plane">
-            <div class="editor-file">pet.js</div>
-            <div class="editor-code"></div>
-          </div>
         </figure>
         <div class="pet-actor">
           <div class="pet-body">

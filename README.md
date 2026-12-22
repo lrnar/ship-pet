@@ -100,7 +100,7 @@ The home portrait, pixel room, and kitten pose sheet are original ImageGen asset
 
 The bottom bar refracts the scene beneath it. Tap a tab or drag the glass selection to switch views. The spring responds to release velocity, and reduced motion keeps direct dragging with immediate settling.
 
-The Workshop panel is a local build of [Monaco Editor 0.55.1](https://github.com/microsoft/monaco-editor), the editor behind VS Code. It replays the real survival-clock code from `public/pet.js`. The editor bundle, worker, [MIT license](public/monaco/LICENSE.txt), and [third-party notices](public/monaco/ThirdPartyNotices.txt) are included for offline use.
+The Home panel is a local build of [Monaco Editor 0.55.1](https://github.com/microsoft/monaco-editor), the editor behind VS Code. It replays eight functions from `public/pet.js`. The editor bundle, worker, [MIT license](public/monaco/LICENSE.txt), and [third-party notices](public/monaco/ThirdPartyNotices.txt) are included for offline use.
 
 The home backdrop and finished workshop button and panel surfaces incorporate the texture from the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The home gradient is a flattened, color-graded WebP. The original texture file is not distributed with Ship Pet.
 
