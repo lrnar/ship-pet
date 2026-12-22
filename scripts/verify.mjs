@@ -1,0 +1,173 @@
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const serverPath = fileURLToPath(new URL('../server.mjs', import.meta.url));
+const temp = await mkdtemp(join(tmpdir(), 'ship-pet-verify-'));
+const repo = join(temp, 'ship-pet-fixture');
+const statePath = join(temp, 'pet-state.json');
+const hooks = join(temp, 'empty-hooks');
+const timeout = 10_000;
+const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+gitEnv.GIT_CONFIG_NOSYSTEM = '1';
+gitEnv.GIT_CONFIG_GLOBAL = process.platform === 'win32' ? 'NUL' : '/dev/null';
+let instance;
+
+function git(...args) {
+  return execFileSync('git', ['-c', `core.hooksPath=${hooks}`, ...args], {
+    cwd: repo,
+    encoding: 'utf8',
+    env: gitEnv,
+  }).trim();
+}
+
+function commit(message) {
+  git('-c', 'user.name=Ship Pet Verify', '-c', 'user.email=ship-pet@example.invalid',
+    'commit', '--quiet', '--allow-empty', '--no-gpg-sign', '-m', message);
+  return { hash: git('rev-parse', 'HEAD'), message };
+}
+
+async function getPort() {
+  const listener = createServer();
+  await new Promise((resolve, reject) => {
+    listener.once('error', reject);
+    listener.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = listener.address();
+  await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
+  return port;
+}
+
+async function launch() {
+  const port = await getPort();
+  const child = spawn(process.execPath, [serverPath, '--repo', repo, '--state', statePath, '--port', String(port)], {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsHide: true,
+  });
+  instance = { child, port, output: '', settled: false };
+  const current = instance;
+  current.closed = new Promise(resolve => {
+    child.once('error', error => { current.output += error.message; });
+    child.once('close', () => {
+      current.settled = true;
+      resolve();
+    });
+  });
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.setEncoding('utf8');
+    stream.on('data', data => { current.output = (current.output + data).slice(-8_000); });
+  }
+  return waitFor('a connected server', state => state.connected === true);
+}
+
+async function stop() {
+  if (!instance) return;
+  const { child, closed } = instance;
+  child.kill();
+  await closed;
+  instance = undefined;
+}
+
+async function readState(after, allowStarting = false) {
+  const query = after === undefined ? '' : `?after=${after}`;
+  const response = await fetch(`http://127.0.0.1:${instance.port}/pet-state${query}`, {
+    signal: AbortSignal.timeout(1_000),
+  });
+  if (response.status === 503 && allowStarting) {
+    await response.body.cancel();
+    return null;
+  }
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
+async function waitFor(description, predicate, after) {
+  const deadline = Date.now() + timeout;
+  let last;
+  while (Date.now() < deadline && !instance.settled) {
+    try {
+      last = await readState(after, true);
+    } catch (error) {
+      if (error.cause?.code !== 'ECONNREFUSED' && error.name !== 'TimeoutError') throw error;
+      await delay(100);
+      continue;
+    }
+    if (last && predicate(last)) return last;
+    await delay(100);
+  }
+  throw new Error(`Timed out waiting for ${description}. Last response: ${JSON.stringify(last)}\n${instance.output}`);
+}
+
+function checkState(state, revision, meals, events) {
+  assert.equal(state.connected, true);
+  assert.equal(state.repoName, 'ship-pet-fixture');
+  assert.equal(state.revision, revision);
+  assert.equal(state.meals.length, meals.length, 'Diary entry count');
+  assert.equal(state.events.length, events.length, 'New event count');
+  const fields = ({ hash, message, revision: entryRevision }) => ({ hash, message, revision: entryRevision });
+  assert.deepEqual(state.meals.map(fields), meals, 'Diary is newest-first');
+  assert.deepEqual(state.events.map(fields), events, 'Events are oldest-first');
+  for (const entry of [...state.meals, ...state.events]) {
+    assert.equal(typeof entry.fedAt, 'string');
+    assert.ok(Number.isFinite(Date.parse(entry.fedAt)), 'Each meal has a valid feeding time');
+    assert.ok(typeof entry.line === 'string' && entry.line.trim(), 'Each meal has a diary line');
+  }
+  for (const event of state.events) {
+    const meal = state.meals.find(entry => entry.revision === event.revision);
+    if (meal) assert.deepEqual(event, meal, 'The event and its diary meal match');
+  }
+}
+
+try {
+  await mkdir(repo);
+  await mkdir(hooks);
+  git('init', '--quiet', '--template=', '--initial-branch=main');
+  commit('History before Ship Pet');
+  commit('More existing history');
+
+  const baseline = await launch();
+  assert.ok(Number.isInteger(baseline.revision) && baseline.revision >= 0);
+  checkState(baseline, baseline.revision, [], []);
+
+  const first = { ...commit('Serve the first meal'), revision: baseline.revision + 1 };
+  const firstFeed = await waitFor('the first meal', state => state.revision >= first.revision, baseline.revision);
+  checkState(firstFeed, first.revision, [first], [first]);
+  checkState(await readState(), first.revision, [first], []);
+  checkState(await readState(first.revision), first.revision, [first], []);
+
+  await stop();
+  checkState(await launch(), first.revision, [first], []);
+  await delay(2_200);
+  checkState(await readState(first.revision), first.revision, [first], []);
+
+  const batch = ['Add a list view', 'Align the empty state', 'Ship the keyboard shortcut']
+    .map((message, index) => ({ ...commit(message), revision: first.revision + index + 1 }));
+  const [second, third, fourth] = batch;
+  const batchFeed = await waitFor('all three batch meals', state => state.revision >= fourth.revision, first.revision);
+  checkState(batchFeed, fourth.revision, [fourth, third, second, first], batch);
+  checkState(await readState(third.revision), fourth.revision, [fourth, third, second, first], [fourth]);
+
+  await stop();
+  const offline = { ...commit('Fix a bug while Ship Pet is offline'), revision: fourth.revision + 1 };
+  await launch();
+  const caughtUp = await waitFor('the offline meal', state => state.revision >= offline.revision, fourth.revision);
+  checkState(caughtUp, offline.revision, [offline, fourth, third, second, first], [offline]);
+
+  const sixth = { ...commit('Polish the release notes'), revision: offline.revision + 1 };
+  const lastFive = [sixth, offline, fourth, third, second];
+  const finalFeed = await waitFor('the sixth meal', state => state.revision >= sixth.revision, offline.revision);
+  checkState(finalFeed, sixth.revision, lastFive, [sixth]);
+  checkState(await readState(), sixth.revision, lastFive, []);
+
+  await stop();
+  checkState(await launch(), sixth.revision, lastFive, []);
+  console.log('Ship Pet verification passed (history, hydration, restart, ordered batch, offline catch-up, last five).');
+} finally {
+  await stop();
+  await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+}

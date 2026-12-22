@@ -1,0 +1,10 @@
+{
+  "name": "ship-pet",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "start": "node scripts/demo.mjs",
+    "feed": "node scripts/demo.mjs --feed",
+    "test": "node scripts/verify.mjs"
+  }
+}
