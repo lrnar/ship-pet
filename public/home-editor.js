@@ -146,9 +146,7 @@ function resetTilt() {
   cancelAnimationFrame(pointerFrame)
   pointerFrame = undefined
   delete plane.dataset.tracking
-  plane.style.removeProperty('--pitch')
-  plane.style.removeProperty('--yaw')
-  plane.style.removeProperty('translate')
+  plane.style.removeProperty('transform')
 }
 
 let lastX, lastY
@@ -167,10 +165,7 @@ habitat.addEventListener('pointermove', event => {
     plane.dataset.tracking = ''
     const tiltX = Math.max(-.5, Math.min(.5, y)) * -8
     const tiltY = Math.max(-.5, Math.min(.5, x)) * 12
-    plane.style.setProperty('--pitch', tiltX + 'deg')
-    plane.style.setProperty('--yaw', tiltY + 'deg')
-    const snap = value => Math.round(value * devicePixelRatio) / devicePixelRatio
-    plane.style.translate = snap(tiltY * 1.5) + 'px ' + snap(-tiltX * 2) + 'px'
+    plane.style.transform = `perspective(1600px) rotateX(${tiltX}deg) rotateY(${tiltY}deg)`
   })
 }, { passive: true })
 habitat.addEventListener('pointerleave', resetTilt)

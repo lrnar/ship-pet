@@ -1,18 +1,18 @@
-# Ship Pet
+# Push or Perish
 
 A pocket-sized pixel pet by **Ship Happens**. Make a real Git commit and watch it chomp. Its diary keeps the last five meals.
 
 ## Start the demo
 
-On Windows, double-click **Open Ship Pet.cmd** in this folder. It starts Ship Pet and opens the browser. Keep its terminal window open while you use the app.
+On Windows, double-click **Open Ship Pet.cmd** in this folder. It starts Push or Perish and opens the browser. Keep its terminal window open while you use the app.
 
-With Node.js 22 or later and Git installed, you can also run this from a terminal in the Ship Pet folder.
+With Node.js 22 or later and Git installed, you can also run this from a terminal in the project folder.
 
 ```powershell
 npm start
 ```
 
-Open [Ship Pet on your PC](http://127.0.0.1:4173). This command creates and watches a separate toy project in `data/demo-repo`. Keep the server terminal open while you use the app.
+Open [Push or Perish on your PC](http://127.0.0.1:4173). This command creates and watches a separate toy project in `data/demo-repo`. Keep the server terminal open while you use the app.
 
 On the home screen, start typing a commit message. The field moves into the center of the pixel workshop. Choose **Commit & feed** to make a Git commit with your message in the demo repo and see its hash appear in the diary. You can also make a commit in the demo repo from a terminal.
 
@@ -40,19 +40,19 @@ For real-time co-editing, use Live Share from one teammate’s branch, then comm
 
 ### Pair live in one workspace
 
-One teammate hosts this folder in **VS Code Live Share**. Both teammates edit that same workspace and use the host’s running Ship Pet preview.
+One teammate hosts this folder in **VS Code Live Share**. Both teammates edit that same workspace and use the host’s running Push or Perish preview.
 
 1. Open this folder in Visual Studio Code. Both teammates need the Microsoft **Live Share** extension and a signed-in account to edit.
 2. On the host, select **Live Share** and send the invitation link privately to your partner. They open the invite, sign in, and join the session with edit access.
-3. If Ship Pet is already open from the Windows launcher, use that server. Otherwise run `npm run dev` in the host’s VS Code terminal or choose **Ship Pet: Start shared preview** under **Terminal → Run Task**.
-4. In Live Share, choose **Share a Server**, enter `4173`, and name it `Ship Pet`. Your partner opens it from **Shared Servers**. The host opens [Ship Pet](http://127.0.0.1:4173).
+3. If Push or Perish is already open from the Windows launcher, use that server. Otherwise run `npm run dev` in the host’s VS Code terminal or choose **Ship Pet: Start shared preview** under **Terminal → Run Task**.
+4. In Live Share, choose **Share a Server**, enter `4173`, and name it `Push or Perish`. Your partner opens it from **Shared Servers**. The host opens [Push or Perish](http://127.0.0.1:4173).
 5. Save a change in `public/`. Both previews reload automatically. For side-by-side diffs, open **Source Control** in the host VS Code window and select a changed file, or run `git diff` in its terminal.
 
 Work on separate files when you’re experimenting independently. The host can commit agreed changes from Source Control to keep a shared revision history. Keep the host’s editor and server open while pairing. [Microsoft’s Live Share guide](https://learn.microsoft.com/en-us/visualstudio/liveshare/quickstart/share) covers joining and edit access.
 
 ## What the terminal does
 
-The terminal is where you type commands for your computer. The first terminal runs Ship Pet. A second terminal, opened in the same Ship Pet folder, is where James makes the Git commit that feeds the pet.
+The terminal is where you type commands for your computer. The first terminal runs Push or Perish. A second terminal, opened in the same project folder, is where James makes the Git commit that feeds the pet.
 
 To feed the pet from a terminal, run this after the pet shows it is watching the repo.
 
@@ -68,7 +68,7 @@ git -C data/demo-repo add snack.txt
 git -C data/demo-repo commit -m "Fix the start button"
 ```
 
-`git add` prepares the file for the checkpoint. `git commit` saves the checkpoint with a message. Ship Pet reads the new commit from the toy repo every two seconds. The browser checks for meals once a second, so allow about three seconds for the chomp to start.
+`git add` prepares the file for the checkpoint. `git commit` saves the checkpoint with a message. Push or Perish reads the new commit from the toy repo every two seconds. The browser checks for meals once a second, so allow about three seconds for the chomp to start.
 
 ## Showcase
 
@@ -102,6 +102,6 @@ The bottom bar refracts the scene beneath it. Tap a tab or drag the glass select
 
 The Home panel is a local build of [Monaco Editor 0.55.1](https://github.com/microsoft/monaco-editor), the editor behind VS Code. It replays eight functions from `public/pet.js`. The editor bundle, worker, [MIT license](public/monaco/LICENSE.txt), and [third-party notices](public/monaco/ThirdPartyNotices.txt) are included for offline use.
 
-The home backdrop and finished workshop button and panel surfaces incorporate the texture from the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The home gradient is a flattened, color-graded WebP. The original texture file is not distributed with Ship Pet.
+The home backdrop and finished workshop button and panel surfaces incorporate the texture from the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The home gradient is a flattened, color-graded WebP. The original texture file is not distributed with Push or Perish.
 
 Bricolage Grotesque is included under its [SIL Open Font License](public/fonts/OFL.txt).

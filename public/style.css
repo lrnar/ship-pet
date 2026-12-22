@@ -171,7 +171,7 @@ p, h1, h2, figure { margin: 0; }
 
 .editor-scene {
   position: absolute;
-  inset: 14% auto auto 39%;
+  inset: 14% auto auto 37%;
   z-index: 1;
   width: 26%;
   aspect-ratio: 9 / 16;
@@ -180,28 +180,18 @@ p, h1, h2, figure { margin: 0; }
 
 .editor-scene[hidden] { display: none; }
 
+/* Rasterize at twice the resolution on 1x displays before tilting the whole panel. */
 .editor-plane {
   display: grid;
   grid-template-rows: 33px minmax(0, 1fr);
   width: 100%;
   height: 100%;
-  padding: 12px 10px;
-  position: relative;
-  isolation: isolate;
+  overflow: hidden;
   color: #c2d8e8;
-}
-
-/* Keep the glyphs on a flat pixel grid. Only the frame receives perspective. */
-.editor-plane::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
   border: 1px solid #a6bdce61;
   border-radius: 13px;
   background: #121b27;
   box-shadow: 0 0 10px #009affbb, 0 0 38px #005affb8, 0 6px 72px #003cff75;
-  transform: perspective(1400px) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
 }
 
 .editor-file {
@@ -222,27 +212,38 @@ p, h1, h2, figure { margin: 0; }
   background: #b6eaff;
 }
 
+@media (resolution < 1.5dppx) and (hover: hover) and (pointer: fine) {
+  .editor-plane {
+    position: absolute;
+    inset: -50%;
+    zoom: 2;
+    width: auto;
+    height: auto;
+    scale: .5;
+  }
+}
+
 @media (min-width: 601px) and (max-width: 1050px) {
   [data-view=home] .habitat {
     min-height: max(610px, 100svh);
     grid-template-rows: 1.45fr auto auto 1fr;
   }
   .editor-scene {
-    inset: max(14%, 80px) auto auto 41%;
+    inset: max(14%, 80px) auto auto 39.5%;
     width: 25%;
   }
 }
 
 @media (max-width: 600px) {
   .editor-scene {
-    inset: max(21%, 116px) auto auto 2%;
+    inset: max(21%, 116px) auto auto 1%;
     width: min(46%, calc((100% - 128px) * .55));
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .editor-plane::before { transition: transform 260ms cubic-bezier(.32, .72, 0, 1); }
-  .editor-plane[data-tracking]::before { transition: none; }
+  .editor-plane { transition: transform 260ms cubic-bezier(.32, .72, 0, 1); }
+  .editor-plane[data-tracking] { transition: none; }
   .workshop-caret { animation: editor-caret-blink 1s steps(1) infinite; }
   @keyframes editor-caret-blink { 50% { opacity: 0; } }
 }
@@ -660,7 +661,7 @@ h1 {
 @media (max-width: 600px) {
   :root { --mast: 48px; --gutter: 20px; }
   .team, #repo { font-size: 11px; }
-  .wordmark { font-size: 21px; }
+  .wordmark { font-size: clamp(16px, 5vw, 21px); }
   .habitat { grid-template-rows: 1fr auto auto var(--dock-clearance); min-height: max(620px, 100svh); }
   .intro { max-width: 100%; padding-top: 8px; }
   .composer { width: calc(100% - 40px); margin: 0 20px; }
