@@ -61,20 +61,21 @@ function faintKitten() {
   state('hungry')
   stage.dataset.fainting = ''
   $('.pet-sprite').setAttribute('aria-label', 'The kitten faints with X eyes')
-  // Swap complete poses on the same floor line. Keep each sprite's native proportions.
-  const pose = (offset, file, width, bottom) => ({
-    offset, backgroundImage: 'url("kitten-' + file + '.png")',
-    width: 'min(' + width + '%, 94vw)',
-    backgroundPosition: 'right 0 bottom ' + bottom + '%',
-    easing: 'steps(1, end)',
-  })
+  // Keep the side pose at its natural aspect ratio as it lands.
+  const lying = {
+    backgroundImage: 'url("kitten-side.png")',
+    width: 'min(122%, 94vw)',
+    backgroundPosition: 'right bottom',
+  }
   faint = $('.pet-sprite').animate([
-    pose(0, 'faint', 100, 0),
-    pose(.22, 'fall', 119, 2),
-    pose(.36, 'rest', 136, 3),
-    { offset: .89, opacity: 1, easing: 'steps(5)' },
-    { ...pose(1, 'rest', 136, 3), opacity: 0 },
-  ], { duration: 1700, fill: 'forwards' })
+    { offset: 0, backgroundImage: 'url("kitten-faint.png")', width: '100%', easing: 'steps(1, end)' },
+    { ...lying, offset: .21, transform: 'translateY(-15%)', easing: 'steps(4)' },
+    { ...lying, offset: .31, transform: 'translateY(-4%)', easing: 'steps(2)' },
+    { ...lying, offset: .36, transform: 'translateY(-5.5%)', easing: 'steps(2)' },
+    { ...lying, offset: .41, transform: 'translateY(-4%)' },
+    { ...lying, offset: .91, transform: 'translateY(-4%)', opacity: 1, easing: 'steps(5)' },
+    { ...lying, offset: 1, transform: 'translateY(-4%)', opacity: 0 },
+  ], { duration: 1850, fill: 'forwards' })
   faint.onfinish = finishFaint
 }
 

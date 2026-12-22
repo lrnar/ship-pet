@@ -433,7 +433,7 @@ h1 {
 
 [data-fainting] .pet-sprite {
   inset: 0 0 auto auto;
-  width: min(136%, 94vw);
+  width: min(122%, 94vw);
   background-repeat: no-repeat;
   background-size: contain;
   background-position: right bottom;
