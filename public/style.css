@@ -120,13 +120,28 @@ p, h1, h2, figure { margin: 0; }
 }
 
 /* Match the portrait's crop so the glow follows the bow, even on narrow screens. */
-.bow-light {
+.portrait::after, .bow-light {
   position: absolute;
   top: 0;
   right: 0;
   height: 100%;
   aspect-ratio: 3 / 2;
   pointer-events: none;
+  z-index: 2;
+}
+
+/* Reuse the portrait at its original scale to occlude the editor along the fur. */
+.portrait::after {
+  content: "";
+  background: url("kitten-portrait.webp") center / cover;
+  filter: saturate(1.35) contrast(1.09);
+  mask-image: url("portrait-mask.svg"), linear-gradient(0deg, transparent 2%, #000 14%);
+  mask-size: 100% 100%;
+  mask-composite: intersect;
+}
+
+.bow-light {
+  z-index: 3;
   filter: drop-shadow(0 0 6px #00acff) drop-shadow(0 0 19px #005cff);
 }
 
@@ -156,10 +171,10 @@ p, h1, h2, figure { margin: 0; }
 
 .editor-scene {
   position: absolute;
-  inset: 16% auto auto 39%;
+  inset: 14% auto auto 39%;
   z-index: 1;
-  width: 20%;
-  height: min(28%, 250px);
+  width: 26%;
+  aspect-ratio: 9 / 16;
   pointer-events: none;
 }
 
@@ -170,13 +185,23 @@ p, h1, h2, figure { margin: 0; }
   grid-template-rows: 33px minmax(0, 1fr);
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  padding: 12px 10px;
+  position: relative;
+  isolation: isolate;
+  color: #c2d8e8;
+}
+
+/* Keep the glyphs on a flat pixel grid. Only the frame receives perspective. */
+.editor-plane::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   border: 1px solid #a6bdce61;
   border-radius: 13px;
   background: #121b27;
-  color: #c2d8e8;
   box-shadow: 0 0 10px #009affbb, 0 0 38px #005affb8, 0 6px 72px #003cff75;
-  transform: perspective(850px) rotateX(0) rotateY(0);
+  transform: perspective(1400px) rotateX(var(--pitch, 0deg)) rotateY(var(--yaw, 0deg));
 }
 
 .editor-file {
@@ -203,23 +228,21 @@ p, h1, h2, figure { margin: 0; }
     grid-template-rows: 1.45fr auto auto 1fr;
   }
   .editor-scene {
-    inset: max(15%, 80px) 41% auto auto;
-    width: min(28%, calc(59% - 244px));
-    height: min(25%, 22svh);
+    inset: max(14%, 80px) auto auto 41%;
+    width: 25%;
   }
 }
 
 @media (max-width: 600px) {
   .editor-scene {
     inset: max(21%, 116px) auto auto 2%;
-    width: 31%;
-    height: 28%;
+    width: min(46%, calc((100% - 128px) * .55));
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .editor-plane { transition: transform 260ms cubic-bezier(.32, .72, 0, 1); }
-  .editor-plane[data-tracking] { transition: none; }
+  .editor-plane::before { transition: transform 260ms cubic-bezier(.32, .72, 0, 1); }
+  .editor-plane[data-tracking]::before { transition: none; }
   .workshop-caret { animation: editor-caret-blink 1s steps(1) infinite; }
   @keyframes editor-caret-blink { 50% { opacity: 0; } }
 }
@@ -261,6 +284,11 @@ h1 {
   justify-self: start;
   width: min(384px, calc(57% - 44px));
   margin-left: var(--gutter);
+}
+
+@media (min-width: 601px) and (max-width: 1150px) {
+  [data-view=home] .composer { width: 31%; }
+  .intro h1 { font-size: 5vw; }
 }
 
 .composer label {
@@ -647,7 +675,7 @@ h1 {
     object-position: 83% top;
     mask-image: linear-gradient(0deg, transparent, #000 27%);
   }
-  .bow-light { right: 17%; transform: translateX(17%); }
+  .portrait::after, .bow-light { right: 17%; transform: translateX(17%); }
   .habitat::after { background: linear-gradient(0deg, #1709045c, #17090485 25%, #17090438 54%, transparent 75%); }
   [data-view=workbench] .habitat { min-height: max(635px, 100svh); }
   [data-view=workbench] .composer-field { display: grid; }

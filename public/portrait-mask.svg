@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1170 780">
+  <defs>
+    <filter id="fur" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+  <!-- The left edge follows the ear, cheek and shoulder of kitten-portrait.webp. -->
+  <path fill="white" filter="url(#fur)" d="M762 32
+    C744 78 760 159 729 232
+    C709 272 682 330 700 378
+    Q687 423 723 459
+    C630 491 601 566 556 649
+    L459 780 H1000 V80 Z"/>
+</svg>
