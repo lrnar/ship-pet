@@ -122,7 +122,11 @@ habitat.addEventListener('pointermove', event => {
     const bounds = habitat.getBoundingClientRect()
     const x = (pointerX - bounds.left) / bounds.width - .5
     const y = (pointerY - bounds.top) / bounds.height - .5
-    petActor.style.translate = `${x * 10}px ${y * 7}px`
+    const ratio = window.devicePixelRatio
+    const dx = Math.round(x * 10 * ratio) / ratio
+    const dy = Math.round(y * 7 * ratio) / ratio
+    const offset = `${dx}px ${dy}px`
+    if (petActor.style.translate !== offset) petActor.style.translate = offset
   })
 }, { passive: true })
 habitat.addEventListener('pointerleave', resetPetOffset)

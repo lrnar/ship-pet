@@ -105,14 +105,19 @@ p, h1, h2, figure { margin: 0; }
   object-position: 50% 52%;
 }
 
+.scene--home {
+  background: #0a1035 url("home-backdrop.webp") 43% center / cover;
+}
+
 .scene--home img {
   position: absolute;
   top: 0;
   right: 0;
   width: min(100%, max(750px, 150svh));
   height: auto;
-  mask-image: linear-gradient(90deg, transparent, #000 28%),
-    linear-gradient(0deg, transparent, #000 11%);
+  filter: saturate(1.33) contrast(1.06);
+  mask-image: linear-gradient(90deg, transparent, #000 32%, #000 91%, #000c),
+    linear-gradient(0deg, transparent, #000 22%);
   mask-composite: intersect;
 }
 
@@ -129,8 +134,8 @@ p, h1, h2, figure { margin: 0; }
   z-index: -1;
   inset: 0;
   background:
-    linear-gradient(90deg, #100a07a8, #100a0759 38%, transparent 68%),
-    linear-gradient(0deg, #100d0c 0%, #100d0c43 13%, transparent 36%);
+    radial-gradient(ellipse at 6% 39%, #080916b3, #08091663 35%, transparent 69%),
+    linear-gradient(0deg, #05091f61, transparent 25%);
   pointer-events: none;
 }
 
@@ -274,7 +279,15 @@ h1 {
 [data-pet-state=waiting] .pet-sprite { background-position: 100% 100%; }
 
 .pet-voice {
+  --ink: #201526;
+  --speech-paper: #fff;
+  --steps: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px,
+    calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px),
+    calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%,
+    8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px),
+    0 calc(100% - 8px), 0 8px, 4px 8px, 4px 4px, 8px 4px);
   position: absolute;
+  isolation: isolate;
   top: 31%;
   left: 14%;
   display: flex;
@@ -282,24 +295,46 @@ h1 {
   gap: 10px;
   width: max-content;
   max-width: min(196px, 43vw);
-  padding: 10px 12px;
+  padding: 12px 14px;
   transform: translateX(-100%);
-  border: 1px solid #c39166;
-  background: #281b13;
-  box-shadow: 0 6px 16px #110a0680;
+  color: var(--ink);
   font-size: 13px;
   line-height: 1.35;
 }
 
-.pet-voice::after {
+.pet-voice::before, .pet-voice::after, .pet-voice-tail::before, .pet-voice-tail::after {
   content: "";
   position: absolute;
-  right: -10px;
-  top: 20px;
-  width: 10px;
-  height: 13px;
-  background: #c39166;
-  clip-path: polygon(0 0, 40% 0, 40% 32%, 70% 32%, 70% 61%, 100% 61%, 100% 100%, 0 100%);
+}
+
+.pet-voice::before, .pet-voice::after {
+  z-index: -1;
+  clip-path: var(--steps);
+}
+
+.pet-voice::before { inset: 0; background: var(--ink); }
+.pet-voice::after { inset: 3px; background: var(--speech-paper); }
+
+.pet-voice-tail {
+  position: absolute;
+  right: -14px;
+  top: 21px;
+  width: 19px;
+  height: 20px;
+  z-index: -1;
+}
+
+.pet-voice-tail::before, .pet-voice-tail::after { inset: 0; }
+.pet-voice-tail::before {
+  background: var(--ink);
+  clip-path: polygon(0 0, 7px 0, 7px 4px, 11px 4px, 11px 8px, 15px 8px, 15px 12px,
+    19px 12px, 19px 16px, 4px 16px, 4px 20px, 0 20px);
+}
+
+.pet-voice-tail::after {
+  background: var(--speech-paper);
+  clip-path: polygon(0 3px, 4px 3px, 4px 7px, 8px 7px, 8px 11px, 12px 11px, 12px 13px,
+    1px 13px, 1px 17px, 0 17px);
 }
 
 .mood-icon { width: 26px; height: 26px; flex: none; }
@@ -310,8 +345,8 @@ h1 {
 [data-pet-state=happy] [data-icon=happy] { display: block; }
 
 #mood { font-weight: 760; }
-#pet-line { margin-block: 2px; color: #f1d9c4; }
-#hint { font: 11px/1.4 ui-monospace, monospace; color: var(--blue); }
+#pet-line { margin-block: 2px; color: #382938; }
+#hint { font: 11px/1.4 ui-monospace, monospace; color: #174d85; }
 #hint:empty { display: none; }
 
 .diary {
@@ -469,13 +504,14 @@ h1 {
     object-position: right top;
     mask-image: linear-gradient(0deg, transparent, #000 27%);
   }
-  .habitat::after { background: linear-gradient(0deg, #100d0c 4%, #100d0ceb 26%, #100d0c59 55%, transparent 76%); }
+  .scene--home { background-position: 43% 70%; }
+  .habitat::after { background: linear-gradient(0deg, #05091f50, #05091f85 25%, #05091f38 54%, transparent 75%); }
   [data-view=workbench] .habitat { min-height: max(635px, 100svh); }
   [data-view=workbench] .composer-field { display: grid; }
   [data-view=workbench] #feed-button { min-height: 42px; }
   .pet-actor { --perch: 230px; right: 4%; width: min(89vw, 400px, calc(max(635px, 100svh) - var(--perch) - var(--mast) - 38px)); }
   .pet-voice { top: auto; bottom: 96%; left: 1%; max-width: 180px; transform: none; }
-  .pet-voice::after { top: auto; right: 8px; bottom: -10px; transform: rotate(90deg); }
+  .pet-voice-tail { top: auto; right: 11px; bottom: -14px; transform: rotate(90deg); }
   #meals li { grid-template-columns: minmax(0, 1fr) auto; }
   #meals .line { grid-area: 2 / 1 / 2 / -1; }
   #meals .meta { grid-area: 1 / 2; }

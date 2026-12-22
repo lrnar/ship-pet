@@ -89,6 +89,6 @@ The home portrait, pixel room, and kitten pose sheet are original ImageGen asset
 
 The built-in dark tab bar uses the Frost Veil proportions from Charles Liquid Glass on top of live page content. Its blur and translucent rim layer follow [Apple’s Liquid Glass material guidance](https://developer.apple.com/design/human-interface-guidelines/materials). Reduced-motion and reduced-transparency preferences have corresponding display modes.
 
-The finished workshop button and panel surfaces incorporate the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The original texture file is not distributed with Ship Pet.
+The home backdrop and finished workshop button and panel surfaces incorporate the texture from the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The home gradient is a flattened, color-graded WebP. The original texture file is not distributed with Ship Pet.
 
 Bricolage Grotesque is included under its [SIL Open Font License](public/fonts/OFL.txt).
