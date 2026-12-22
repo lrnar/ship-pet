@@ -2,7 +2,7 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Ship Pet: Start shared preview",
+      "label": "Push or Perish: Start shared preview",
       "type": "npm",
       "script": "dev",
       "isBackground": true,

@@ -1,18 +1,20 @@
-# Ship Pet
+# Push or Perish
 
-A pocket-sized pixel pet by **Ship Happens**. Make a real Git commit and watch it chomp. Its diary keeps the last five meals.
+**Commit code. Keep the kitten alive.** A pixel game by **Ship Happens**.
+
+Every new local Git commit feeds your kitten and refills its one-hour clock. At zero, the kitten becomes a ghost. Try the whole cycle in 25 seconds with **Demo Mode**.
 
 ## Start the demo
 
-On Windows, double-click **Open Ship Pet.cmd** in this folder. It starts Ship Pet and opens the browser. Keep its terminal window open while you use the app.
+On Windows, double-click **Open Push or Perish.cmd** in this folder. It starts Push or Perish and opens the browser. Keep its terminal window open while you use the app.
 
-With Node.js 22 or later and Git installed, you can also run this from a terminal in the Ship Pet folder.
+With Node.js 22 or later and Git installed, you can also run this from a terminal in the project folder.
 
 ```powershell
 npm start
 ```
 
-Open [Ship Pet on your PC](http://127.0.0.1:4173). This command creates and watches a separate toy project in `data/demo-repo`. Keep the server terminal open while you use the app.
+Open [Push or Perish on your PC](http://127.0.0.1:4173). This command creates and watches a separate toy project in `data/demo-repo`. Keep the server terminal open while you use the app.
 
 On the home screen, start typing a commit message. The field moves into the center of the pixel workshop. Choose **Commit & feed** to make a Git commit with your message in the demo repo and see its hash appear in the diary. You can also make a commit in the demo repo from a terminal.
 
@@ -21,7 +23,7 @@ On the home screen, start typing a commit message. The field moves into the cent
 With the server running, open the [kitten and meal diary](http://127.0.0.1:4173/#workbench) directly. Scroll below the kitten to see the last five meals. No dependency install is required.
 
 1. Click **Demo Mode** in the upper-right of the scene, just below the repository name. The switch turns gold and a **DEMO MODE** badge appears beside it. A living kitten immediately gets a fresh **25 seconds**. Leave this off for the regular **one-hour** game.
-2. Type **Ship kaya toast** and click **Commit & feed**, or run `npm run feed -- "Ship kaya toast"` in a second terminal in this folder. Either produces a real local Git commit in the toy repo. The button creates an empty commit. The terminal command also changes `snack.txt`.
+2. Type **Fix login bug** and click **Commit & feed**, or run `npm run feed -- "Fix login bug"` in a second terminal in this folder. Either produces a real local Git commit in the toy repo. The button creates an empty commit. The terminal command also changes `snack.txt`.
 3. One new commit refills the clock without stacking. Below 25% the kitten trembles. At zero a pixel ghost shows the last meal and its time. Click **Adopt new kitten** for a fresh clock in the selected mode. A dead kitten stays dead through mode changes, commits and restarts.
 4. Click **Demo Mode** again to turn it off. The badge disappears. Normal mode uses the most recent meal or adoption time, including time with the laptop asleep or the server closed.
 
@@ -33,26 +35,26 @@ Use one public GitHub repository under **Ship Happens** or either teammate’s a
 
 1. Pull the latest `main` and create a branch for your change. Use a name such as `james/pet-motion` or `partner/diary-copy`.
 2. Edit and run `npm test`, then commit and push your branch. For a first push, run `git push -u origin HEAD`.
-3. Open a pull request into `main`. **Files changed** compares your edit with the submission branch. Every push to the branch updates that pull request. The **Verify Ship Pet** check runs automatically.
+3. Open a pull request into `main`. **Files changed** compares your edit with the submission branch. Every push to the branch updates that pull request. The **Verify Push or Perish** check runs automatically.
 4. Merge agreed changes and pull `main` on both laptops. [GitHub Flow guide](https://docs.github.com/en/get-started/using-github/github-flow)
 
 For real-time co-editing, use Live Share from one teammate’s branch, then commit and push the agreed work to the shared GitHub repo. GitHub shares commits when you push them. Live Share shares edits while you type.
 
 ### Pair live in one workspace
 
-One teammate hosts this folder in **VS Code Live Share**. Both teammates edit that same workspace and use the host’s running Ship Pet preview.
+One teammate hosts this folder in **VS Code Live Share**. Both teammates edit that same workspace and use the host’s running Push or Perish preview.
 
 1. Open this folder in Visual Studio Code. Both teammates need the Microsoft **Live Share** extension and a signed-in account to edit.
 2. On the host, select **Live Share** and send the invitation link privately to your partner. They open the invite, sign in, and join the session with edit access.
-3. If Ship Pet is already open from the Windows launcher, use that server. Otherwise run `npm run dev` in the host’s VS Code terminal or choose **Ship Pet: Start shared preview** under **Terminal → Run Task**.
-4. In Live Share, choose **Share a Server**, enter `4173`, and name it `Ship Pet`. Your partner opens it from **Shared Servers**. The host opens [Ship Pet](http://127.0.0.1:4173).
+3. If Push or Perish is already open from the Windows launcher, use that server. Otherwise run `npm run dev` in the host’s VS Code terminal or choose **Push or Perish: Start shared preview** under **Terminal → Run Task**.
+4. In Live Share, choose **Share a Server**, enter `4173`, and name it `Push or Perish`. Your partner opens it from **Shared Servers**. The host opens [Push or Perish](http://127.0.0.1:4173).
 5. Save a change in `public/`. Both previews reload automatically. For side-by-side diffs, open **Source Control** in the host VS Code window and select a changed file, or run `git diff` in its terminal.
 
 Work on separate files when you’re experimenting independently. The host can commit agreed changes from Source Control to keep a shared revision history. Keep the host’s editor and server open while pairing. [Microsoft’s Live Share guide](https://learn.microsoft.com/en-us/visualstudio/liveshare/quickstart/share) covers joining and edit access.
 
 ## What the terminal does
 
-The terminal is where you type commands for your computer. The first terminal runs Ship Pet. A second terminal, opened in the same Ship Pet folder, is where James makes the Git commit that feeds the pet.
+The terminal is where you type commands for your computer. The first terminal runs Push or Perish. A second terminal, opened in the same Push or Perish folder, is where James makes the Git commit that feeds the pet.
 
 To feed the pet from a terminal, run this after the pet shows it is watching the repo.
 
@@ -68,7 +70,7 @@ git -C data/demo-repo add snack.txt
 git -C data/demo-repo commit -m "Fix the start button"
 ```
 
-`git add` prepares the file for the checkpoint. `git commit` saves the checkpoint with a message. Ship Pet reads the new commit from the toy repo every two seconds. The browser checks for meals once a second, so allow about three seconds for the chomp to start.
+`git add` prepares the file for the checkpoint. `git commit` saves the checkpoint with a message. Push or Perish reads the new commit from the toy repo every two seconds. The browser checks for meals once a second, so allow about three seconds for the chomp to start.
 
 ## Showcase
 
@@ -76,7 +78,7 @@ git -C data/demo-repo commit -m "Fix the start button"
 2. Make one commit and keep both windows visible. Watch the chomp and point out the matching commit message and short hash in the diary.
 3. Refresh the page. The meal remains in the diary exactly once and the clock keeps running.
 
-[Watch the 13-second backup clip of the original prototype](demo/ship-pet-demo.mp4).
+[Watch the 13-second backup clip of the original prototype](demo/original-prototype.mp4).
 
 James can edit [meal-lines.json](meal-lines.json) with his own lines. New meals use those lines in order and cycle back to the first.
 
@@ -100,6 +102,6 @@ The home portrait, pixel room, and kitten pose sheet are original ImageGen asset
 
 The built-in dark tab bar uses the Frost Veil proportions from Charles Liquid Glass on top of live page content. Its blur and translucent rim layer follow [Apple’s Liquid Glass material guidance](https://developer.apple.com/design/human-interface-guidelines/materials). Reduced-motion and reduced-transparency preferences have corresponding display modes.
 
-The home backdrop and finished workshop button and panel surfaces incorporate the texture from the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The home gradient is a flattened, color-graded WebP. The original texture file is not distributed with Ship Pet.
+The home backdrop and finished workshop button and panel surfaces incorporate the texture from the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The home gradient is a flattened, color-graded WebP. The original texture file is not distributed with Push or Perish.
 
 Bricolage Grotesque is included under its [SIL Open Font License](public/fonts/OFL.txt).

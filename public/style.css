@@ -53,7 +53,7 @@ p, h1, h2, figure { margin: 0; }
 }
 
 .team { color: #ddcfc2; font-size: 13px; font-weight: 620; }
-.wordmark { font-size: 24px; line-height: 1; letter-spacing: -.05em; font-weight: 800; }
+.wordmark { white-space: nowrap; font-size: 24px; line-height: 1; letter-spacing: -.05em; font-weight: 800; }
 
 #repo {
   display: flex;
@@ -531,7 +531,8 @@ h1 {
 @media (max-width: 600px) {
   :root { --mast: 48px; --gutter: 20px; }
   .team, #repo { font-size: 11px; }
-  .wordmark { font-size: 21px; }
+  .topbar { gap: clamp(5px, 2vw, 12px); padding-inline: clamp(10px, 3.5vw, 20px); }
+  .wordmark { font-size: clamp(16px, 5vw, 21px); }
   .habitat { grid-template-rows: 1fr auto auto var(--dock-clearance); min-height: max(620px, 100svh); }
   .intro { max-width: 100%; padding-top: 8px; }
   .composer { width: calc(100% - 40px); margin: 0 20px; }

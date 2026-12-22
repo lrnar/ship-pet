@@ -305,6 +305,17 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
   '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.webp': 'image/webp', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg' }
 
+async function defaultStatePath(key) {
+  const legacy = join(homedir(), '.ship-pet', key + '.json')
+  try {
+    await realpath(legacy)
+    return legacy
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    return join(homedir(), '.push-or-perish', key + '.json')
+  }
+}
+
 async function start() {
   const { values } = parseArgs({ options })
   if (!values.repo) throw Error('Usage: node server.mjs --repo <work tree root> [--port 4173] [--state file] [--lines file]')
@@ -315,7 +326,9 @@ async function start() {
     throw Error('Browser feeding is available only for the built-in demo repository')
   }
   const key = createHash('sha256').update(repo).digest('hex')
-  const file = resolve(values.state ?? join(homedir(), '.ship-pet', key + '.json'))
+  // Keep using a pre-rename save for the same custom repo, including its death flag.
+  // The built-in demo always supplies its own data/pet-state.json path.
+  const file = resolve(values.state ?? await defaultStatePath(key))
   let game
   let previewVersion = randomUUID()
   let makingDemoMeal = false
@@ -385,7 +398,7 @@ async function start() {
       clearTimeout(previewTimer)
       watcher.close()
     })
-    console.log('Ship Pet http://127.0.0.1:' + server.address().port + '/')
+    console.log('Push or Perish http://127.0.0.1:' + server.address().port + '/')
   } catch (error) {
     server.close()
     throw error

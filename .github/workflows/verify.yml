@@ -1,4 +1,4 @@
-name: Verify Ship Pet
+name: Verify Push or Perish
 
 on:
   push:

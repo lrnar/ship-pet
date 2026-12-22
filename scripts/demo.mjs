@@ -24,10 +24,10 @@ function prepareRepo() {
   mkdirSync(repo, { recursive: true });
   git('init', '--initial-branch=main', '--quiet');
   git('config', '--local', 'user.name', 'James');
-  git('config', '--local', 'user.email', 'james@ship-pet.invalid');
+  git('config', '--local', 'user.email', 'james@push-or-perish.invalid');
   git('config', '--local', 'commit.gpgsign', 'false');
   git('config', '--local', 'core.autocrlf', 'false');
-  writeFileSync(snackFile, 'Ship Pet demo project\n', { flag: 'wx' });
+  writeFileSync(snackFile, 'Push or Perish demo project\n', { flag: 'wx' });
   git('add', '--', 'snack.txt');
   git('commit', '--quiet', '-m', 'Start the demo project');
 }

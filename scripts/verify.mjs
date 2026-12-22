@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
-const temp = await mkdtemp(join(tmpdir(), 'ship-pet-verify-'));
+const temp = await mkdtemp(join(tmpdir(), 'push-or-perish-verify-'));
 const app = join(temp, 'app');
 const web = join(app, 'public');
 const serverPath = join(app, 'server.mjs');
@@ -29,7 +29,7 @@ function git(...args) {
 }
 
 function commit(message) {
-  git('-c', 'user.name=Ship Pet Verify', '-c', 'user.email=ship-pet@example.invalid',
+  git('-c', 'user.name=Push or Perish Verify', '-c', 'user.email=push-or-perish@example.invalid',
     'commit', '--quiet', '--allow-empty', '--no-gpg-sign', '-m', message);
   return { hash: git('rev-parse', 'HEAD'), message };
 }
@@ -139,13 +139,17 @@ try {
   await copyFile(fileURLToPath(new URL('../server.mjs', import.meta.url)), serverPath);
   await cp(fileURLToPath(new URL('../public/', import.meta.url)), web, { recursive: true });
   git('init', '--quiet', '--template=', '--initial-branch=main');
-  git('config', 'user.name', 'Ship Pet Verify');
-  git('config', 'user.email', 'ship-pet@example.invalid');
-  commit('History before Ship Pet');
+  git('config', 'user.name', 'Push or Perish Verify');
+  git('config', 'user.email', 'push-or-perish@example.invalid');
+  commit('History before Push or Perish');
   commit('More existing history');
 
   const baseline = await launch();
   const origin = () => `http://127.0.0.1:${instance.port}`;
+  const page = await (await fetch(origin() + '/')).text();
+  assert.ok(page.includes('<title>Push or Perish · Ship Happens</title>'));
+  assert.ok(page.includes('class="wordmark">Push or Perish</p>'));
+  assert.ok(page.includes('aria-label="Push or Perish navigation"'));
   const serve = (headers, message = 'Refine the pixel workshop') => fetch(origin() + '/demo-feed', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
@@ -180,7 +184,7 @@ try {
   checkState(await readState(third.revision), fourth.revision, [fourth, third, second, first], [fourth]);
 
   await stop();
-  const offline = { ...commit('Fix a bug while Ship Pet is offline'), revision: fourth.revision + 1 };
+  const offline = { ...commit('Fix a bug while Push or Perish is offline'), revision: fourth.revision + 1 };
   await launch();
   const caughtUp = await waitFor('the offline meal', state => state.revision >= offline.revision, fourth.revision);
   checkState(caughtUp, offline.revision, [offline, fourth, third, second, first], [offline]);
@@ -300,7 +304,7 @@ try {
   assert.equal((await restartAt(birth + 7_220_000)).pet.dead, true);
   assert.equal((await act('adopt')).remainingMs, 3_600_000);
   console.log('Survival Lite passed (reset, no stacking, fresh Demo Mode, expiry, saved death, restart, adoption, offline timing).');
-  console.log('Ship Pet verification passed (browser demo, history, hydration, restart, ordered batch, offline catch-up, last five).');
+  console.log('Push or Perish verification passed (browser demo, history, hydration, restart, ordered batch, offline catch-up, last five).');
 } finally {
   await stop();
   await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
