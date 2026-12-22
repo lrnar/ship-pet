@@ -41,6 +41,52 @@ function drawClock() {
   if (stage.dataset.petState !== idle) state(idle)
 }
 
+let faint
+function syncMemorial() {
+  const show = pet?.dead && stage.dataset.view === 'workbench'
+  $('#memorial').hidden = !show || !!faint
+  messageInput.disabled = !!show
+}
+
+function finishFaint() {
+  if (!faint) return
+  faint.cancel()
+  faint = null
+  delete stage.dataset.fainting
+  ctx.clearRect(0, 0, canvas.width, canvas.height)
+  syncMemorial()
+}
+
+function faintKitten() {
+  resetPetOffset()
+  state('hungry')
+  stage.dataset.fainting = ''
+  $('.pet-sprite').setAttribute('aria-label', 'The kitten faints with X eyes')
+  // Cover the two eyes on the 192px drooping-ear pose with stepped crosses.
+  for (const x of [59, 97]) {
+    ctx.fillStyle = '#ed964c'
+    ctx.fillRect(x - 11, 92, 22, 13)
+    for (const size of [8, 5]) {
+      ctx.fillStyle = size === 8 ? '#ffca83' : '#30141c'
+      for (let i = -2; i <= 2; i++) {
+        for (const sign of [-1, 1]) {
+          ctx.fillRect(x + i * 4 - Math.floor(size / 2), 98 + sign * i * 4 - Math.floor(size / 2), size, size)
+        }
+      }
+    }
+  }
+  faint = $('.pet-body').animate([
+    { transform: 'none' },
+    { offset: .15, transform: 'translateY(-4%) rotate(-4deg)' },
+    { offset: .36, transform: 'rotate(3deg)' },
+    { offset: .59, transform: 'translateY(3%) rotate(-14deg) scale(1.06,.62)' },
+    { offset: .71, transform: 'rotate(-10deg) scale(1,.74)' },
+    { offset: .88, transform: 'rotate(-13deg) scale(1.04,.67)', opacity: 1 },
+    { transform: 'translateY(6%) rotate(-13deg) scale(.95,.5)', opacity: 0 },
+  ], { duration: 1250, easing: 'steps(24)', fill: 'forwards' })
+  faint.onfinish = finishFaint
+}
+
 function renderPet(next) {
   const changed = pet && (pet.adoptedAt !== next.adoptedAt || pet.dead !== next.dead)
   const lost = !pet?.dead && next.dead
@@ -48,7 +94,7 @@ function renderPet(next) {
   observedAt = Date.now()
   $('.survival').hidden = false
   modeSwitch.setAttribute('aria-checked', String(pet.demoMode))
-  $('#memorial').hidden = !pet.dead
+  if (!pet.dead) finishFaint()
   if (changed) {
     ++generation
     busy = false
@@ -65,7 +111,8 @@ function renderPet(next) {
     time.textContent = meal ? new Date(meal.fedAt).toLocaleString() : ''
     $('#announce').textContent = 'Time’s up. Adopt a new kitten to play again.'
   }
-  messageInput.disabled = pet.dead
+  if (lost && changed && stage.dataset.view === 'workbench' && !reduced.matches) faintKitten()
+  syncMemorial()
   drawClock()
   updateFeedButton()
   return changed
@@ -179,6 +226,8 @@ function showView(view, animate = true, velocity = 0) {
   stopMove(inputSurface)
 
   stage.dataset.view = view
+  finishFaint()
+  syncMemorial()
   dock.dataset.active = view
   const selected = view === 'home' ? homeTab : workshopTab
   const previous = view === 'home' ? workshopTab : homeTab
@@ -341,7 +390,7 @@ function resetPetOffset() {
 }
 
 habitat.addEventListener('pointermove', event => {
-  if (stage.dataset.view !== 'workbench' || !finePointer.matches || reduced.matches) return
+  if (pet?.dead || stage.dataset.view !== 'workbench' || !finePointer.matches || reduced.matches) return
   pointerX = event.clientX
   pointerY = event.clientY
   if (pointerFrame != null) return

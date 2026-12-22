@@ -415,6 +415,7 @@ h1 {
   pointer-events: none;
 }
 
+.pet-body { transform-origin: 50% 88%; }
 .pet-body, .pet-sprite, .pet-body canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pet-body::before {
   content: "";
@@ -779,8 +780,17 @@ h1 {
 [data-life=worried] .pet-voice { --ink: #792c23; }
 [data-pet-state=healthy] .pet-sprite { background-position: 0 100%; }
 [data-pet-state=healthy] [data-icon=happy] { display: block; }
-[data-life=dead] :is(.pet-actor, .intro, .composer) { display: none; }
-[data-life=dead] .scene { filter: grayscale(.72) brightness(.43); }
+.life-meter .skull, [data-life=dead] .heart { display: none; }
+[data-life=dead] .skull { display: block; }
+[data-view=workbench] .survival { justify-content: center; }
+[data-view=workbench] .mode-controls { position: absolute; right: 0; }
+[data-view=workbench] .life-meter { width: 210px; padding: 12px 16px; }
+[data-view=workbench] #countdown { font-size: 26px; }
+[data-view=workbench] #life-label { font-size: 14px; }
+[data-view=workbench][data-life=dead] .composer,
+[data-view=workbench][data-life=dead]:not([data-fainting]) .pet-actor,
+[data-fainting] .pet-voice { display: none; }
+[data-view=workbench][data-life=dead]:not([data-fainting]) .scene { filter: grayscale(.72) brightness(.43); }
 #memorial {
   position: absolute;
   inset: 0;
@@ -800,14 +810,24 @@ h1 {
 .last-meal span, .last-meal time { font-size: 13px; color: #d8c8e4; }
 #last-message { font-size: 18px; overflow-wrap: anywhere; max-height: 3.9em; overflow: auto; }
 #adopt { background: #98daff; color: #10283a; padding: 12px 25px; border: none; border-radius: 30px; font-size: 16px; }
-[data-life=dead] .habitat { min-height: max(620px,100svh); }
+[data-view=workbench][data-life=dead] .habitat { min-height: max(620px,100svh); }
 @media (max-width: 600px) {
   .survival { inset-inline: 12px; top: var(--mast); }
   .life-meter { padding: 9px 10px; width: 145px; gap: 5px 6px; }
   #countdown { font-size: 17px; }
   #life-label { font-size: 11px; }
   #demo-toggle { gap: 7px; padding-inline: 10px; font-size: 13px; }
+  [data-view=workbench] .life-meter { width: 170px; padding: 9px 10px; }
+  [data-view=workbench] #countdown { font-size: 21px; }
+  [data-view=workbench] #life-label { font-size: 12px; }
   #last-message { font-size: 16px; }
+}
+@media (max-width: 540px) {
+  #demo-toggle { flex-direction: column; padding: 6px; font-size: 11px; gap: 3px; }
+}
+@media (max-width: 360px) {
+  [data-view=workbench] .life-meter { width: 158px; }
+  #demo-toggle { font-size: 0; gap: 0; }
 }
 @media (prefers-reduced-motion: no-preference) {
   #demo-toggle span::after { transition: transform 265ms cubic-bezier(.28, 1.2, .48, 1.04); }

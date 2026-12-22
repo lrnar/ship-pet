@@ -21,7 +21,7 @@ On the home screen, start typing a commit message. The field moves into the cent
 With the server running, open the [kitten and meal diary](http://127.0.0.1:4173/#workbench) directly. Scroll below the kitten to see the last five meals. No dependency install is required.
 
 1. Click **Demo Mode** in the upper-right of the scene, just below the repository name. The switch turns gold. A living kitten immediately gets a fresh **25 seconds**. Leave this off for the regular **one-hour** game.
-2. Type **Ship kaya toast** and click **Commit & feed**, or run `npm run feed -- "Ship kaya toast"` in a second terminal in this folder. Either produces a real local Git commit in the toy repo. The button creates an empty commit. The terminal command also changes `snack.txt`.
+2. Type **Fix login bug** and click **Commit & feed**, or run `npm run feed -- "Fix login bug"` in a second terminal in this folder. Either produces a real local Git commit in the toy repo. The button creates an empty commit. The terminal command also changes `snack.txt`.
 3. One new commit refills the clock without stacking. Below 25% the kitten trembles. At zero a pixel ghost shows the last meal and its time. Click **Adopt new kitten** for a fresh clock in the selected mode. A dead kitten stays dead through mode changes, commits and restarts.
 4. Click **Demo Mode** again to turn it off. Normal mode uses the most recent meal or adoption time, including time with the laptop asleep or the server closed.
 

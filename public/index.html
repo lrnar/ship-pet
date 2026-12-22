@@ -23,9 +23,14 @@
       <section class="habitat" aria-label="Push or Perish">
         <div class="survival" hidden>
           <div class="life-meter">
-            <svg viewBox="0 0 16 14" width="21" height="19" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges">
+            <svg class="heart" viewBox="0 0 16 14" width="21" height="19" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges">
               <path d="M2 0h4v2h4V0h4v2h2v5h-2v2h-2v2h-2v2H6v-2H4V9H2V7H0V2h2z"/>
               <path d="M2 2h3v1H3v2H2z" fill="white"/>
+            </svg>
+            <svg class="skull" viewBox="0 0 16 16" width="21" height="21" aria-hidden="true" shape-rendering="crispEdges">
+              <path fill="#c7bcd9" d="M4 1h8v1h2v2h1v7h-2v2h-2v2H5v-2H3v-2H1V4h1V2h2z"/>
+              <path fill="#fff9ef" d="M4 1h8v1h1v2h1v6h-3v3H5v-3H2V4h1V2h1z"/>
+              <path fill="#291d2b" d="M3 6h4v4H3zm6 0h4v4H9zm-2 4h2v2H7zm-1 3h1v2H6zm3 0h1v2H9z"/>
             </svg>
             <div><span id="life-label">Time left</span><strong id="countdown" role="timer" aria-labelledby="life-label">60:00</strong></div>
             <progress id="remaining" value="1" max="1" aria-label="Survival time remaining"></progress>
@@ -64,7 +69,7 @@
           <div class="composer-field">
             <div class="composer-input">
               <span class="input-surface" aria-hidden="true"></span>
-              <input id="commit-message" name="message" placeholder="Ship kaya toast" required maxlength="80" autocomplete="off">
+              <input id="commit-message" name="message" placeholder="Fix login bug" required maxlength="80" autocomplete="off">
             </div>
             <button id="feed-button" type="submit" disabled>
               <span id="feed-label">Commit &amp; feed</span>
