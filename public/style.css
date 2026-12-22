@@ -121,7 +121,6 @@ p, h1, h2, figure { margin: 0; }
 
 .workshop-room {
   image-rendering: pixelated;
-  transform: scale(1.012) translate(var(--far-x, 0), var(--far-y, 0));
 }
 
 .habitat::after {
@@ -160,7 +159,6 @@ h1 {
   justify-self: start;
   width: min(384px, calc(57% - 44px));
   margin-left: var(--gutter);
-  view-transition-name: ship-composer;
 }
 
 .composer label {
@@ -235,8 +233,11 @@ h1 {
   padding: 13px;
   border-radius: 20px;
   background: linear-gradient(165deg, rgb(var(--chrome) / .72), rgb(var(--chrome) / .84));
-  backdrop-filter: var(--refraction, none);
   box-shadow: inset 0 1px 1px #fff0dc69, inset 0 0 0 1px #fff0dc30, 0 8px 24px #10090766;
+}
+
+[data-view=workbench] .composer:not([data-moving]) {
+  backdrop-filter: var(--refraction-composer, none);
 }
 
 [data-view=workbench] .composer label { margin-left: 3px; }
@@ -249,7 +250,6 @@ h1 {
   width: min(clamp(310px, 45vw, 540px), calc(max(540px, 100svh) - var(--perch) - var(--mast) - 16px));
   aspect-ratio: 1;
   pointer-events: none;
-  transform: translate(var(--near-x, 0), var(--near-y, 0));
 }
 
 .pet-body, .pet-sprite, .pet-body canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -314,13 +314,6 @@ h1 {
 #hint { font: 11px/1.4 ui-monospace, monospace; color: var(--blue); }
 #hint:empty { display: none; }
 
-::view-transition-group(ship-composer) {
-  animation-duration: 330ms;
-  animation-timing-function: cubic-bezier(.25, .9, .32, 1);
-}
-
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: 230ms; }
-
 .diary {
   padding: 20px var(--gutter) var(--dock-clearance);
   background: #1a130f url("workshop-panel.webp") center / cover;
@@ -357,8 +350,6 @@ h1 {
   position: fixed;
   z-index: 4;
   inset: auto 0 max(14px, env(safe-area-inset-bottom));
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   width: min(248px, calc(100% - 32px));
   height: var(--side);
   margin-inline: auto;
@@ -370,11 +361,12 @@ h1 {
   position: absolute;
   pointer-events: none;
   border-radius: inherit;
-  backdrop-filter: var(--refraction, none);
 }
 
 .dock-glass {
+  z-index: 0;
   inset: 0;
+  backdrop-filter: var(--refraction-home, none);
   background: linear-gradient(165deg, rgb(var(--chrome) / .27), rgb(var(--chrome) / .52));
   box-shadow:
     inset 0 0 0 1px #fff1df26,
@@ -382,19 +374,28 @@ h1 {
     0 7px 14px #08060580;
 }
 
+.dock[data-active=workbench] .dock-glass {
+  backdrop-filter: var(--refraction-workbench, none);
+}
+
+.dock:has(.dock-selection[data-moving]) .dock-glass {
+  backdrop-filter: var(--refraction-dock, none);
+}
+
 .dock-selection {
+  z-index: 1;
   inset: 5px auto 5px 5px;
   width: calc((100% - 10px) / 2);
   background: linear-gradient(156deg, #fff3e825, #fff4e806 50%, #c4e6ff16);
   box-shadow: inset 0 1px 1px #fff7e77a, inset 0 -1px 1px #bde7ff33, 0 2px 4px #100b083d;
-  transition: transform 330ms cubic-bezier(.22, 1, .36, 1);
 }
 
-.dock[data-active=workbench] .dock-selection { transform: translateX(100%); }
+.dock[data-active=workbench] .dock-selection { translate: 100% 0; }
 
 .dock::after {
   content: "";
   position: absolute;
+  z-index: 1;
   pointer-events: none;
   inset: 0;
   padding: 1.5px;
@@ -402,6 +403,15 @@ h1 {
   background: conic-gradient(from 26deg, #fff5e2bd, #bfdcff28 22%, #fff0da82 43%, #efd4b324 70%, #fffaf0dc);
   mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   mask-composite: exclude;
+}
+
+.dock-tabs {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  height: 100%;
+  border-radius: inherit;
 }
 
 .dock a {
@@ -483,8 +493,4 @@ h1 {
     35% { transform: translateY(-22px) scale(.99, 1.035); }
     74% { transform: scale(1.04, .96); }
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .dock-selection { transition: none; }
 }

@@ -7,28 +7,58 @@ const messageInput = $('#commit-message')
 const feedButton = $('#feed-button')
 const feedback = $('#start-feedback')
 const habitat = $('.habitat')
-const workshop = $('.scene--workbench')
-const tabs = $('#app-tabs')
+const petActor = $('.pet-actor')
+const dock = $('.dock')
+const selection = $('.dock-selection')
 const homeTab = $('#home-tab')
 const workshopTab = $('#workshop-tab')
+const moves = new WeakMap()
 let cursor, previewVersion, meals = [], queue = [], busy = false
 let canFeed = false, sending = false, pendingMeal, mealTimeout
+let pointerFrame, pointerX, pointerY
+
+function stopMove(element) {
+  moves.get(element)?.cancel()
+  moves.delete(element)
+  delete element.dataset.moving
+}
+
+function moveFrom(element, anchor, before) {
+  if (!before?.width || before.bottom <= 0 || before.top >= innerHeight) return
+  const after = anchor.getBoundingClientRect()
+  const x = before.left - after.left
+  const y = before.top - after.top
+  if (!after.width || Math.abs(x) + Math.abs(y) < 1) return
+
+  element.dataset.moving = ''
+  const motion = element.animate([
+    { transform: `translate(${x}px, ${y}px)` },
+    { transform: 'none' },
+  ], { duration: 210, easing: 'cubic-bezier(.2, .75, .25, 1)' })
+  moves.set(element, motion)
+  motion.finished.then(() => {
+    if (moves.get(element) === motion) stopMove(element)
+  }, () => {})
+}
 
 function showView(view, animate = true) {
   if (stage.dataset.view === view) return
-  const update = () => {
-    stage.dataset.view = view
-    tabs.dataset.active = view
-    const selected = view === 'home' ? homeTab : workshopTab
-    const previous = view === 'home' ? workshopTab : homeTab
-    previous.removeAttribute('aria-current')
-    selected.setAttribute('aria-current', 'page')
-  }
-  if (animate && !reduced.matches && document.startViewTransition) {
-    document.startViewTransition(update).finished.catch(() => {})
-  } else {
-    update()
-  }
+  const motion = animate && !reduced.matches
+  const oldInput = motion && messageInput.getBoundingClientRect()
+  const oldSelection = motion && selection.getBoundingClientRect()
+  stopMove(form)
+  stopMove(selection)
+
+  stage.dataset.view = view
+  dock.dataset.active = view
+  const selected = view === 'home' ? homeTab : workshopTab
+  const previous = view === 'home' ? workshopTab : homeTab
+  previous.removeAttribute('aria-current')
+  selected.setAttribute('aria-current', 'page')
+  if (view === 'home') resetPetOffset()
+
+  moveFrom(form, messageInput, oldInput)
+  moveFrom(selection, selection, oldSelection)
 }
 
 function syncView(animate) {
@@ -76,21 +106,26 @@ homeTab.addEventListener('click', event => {
 })
 
 const finePointer = matchMedia('(hover: hover) and (pointer: fine)')
+function resetPetOffset() {
+  cancelAnimationFrame(pointerFrame)
+  pointerFrame = undefined
+  petActor.style.removeProperty('translate')
+}
+
 habitat.addEventListener('pointermove', event => {
   if (stage.dataset.view !== 'workbench' || !finePointer.matches || reduced.matches) return
-  const bounds = workshop.getBoundingClientRect()
-  const x = (event.clientX - bounds.left) / bounds.width - .5
-  const y = (event.clientY - bounds.top) / bounds.height - .5
-  habitat.style.setProperty('--far-x', `${x * 3}px`)
-  habitat.style.setProperty('--far-y', `${y * 3}px`)
-  habitat.style.setProperty('--near-x', `${x * 10}px`)
-  habitat.style.setProperty('--near-y', `${y * 7}px`)
-})
-habitat.addEventListener('pointerleave', () => {
-  for (const property of ['--far-x', '--far-y', '--near-x', '--near-y']) {
-    habitat.style.removeProperty(property)
-  }
-})
+  pointerX = event.clientX
+  pointerY = event.clientY
+  if (pointerFrame != null) return
+  pointerFrame = requestAnimationFrame(() => {
+    pointerFrame = undefined
+    const bounds = habitat.getBoundingClientRect()
+    const x = (pointerX - bounds.left) / bounds.width - .5
+    const y = (pointerY - bounds.top) / bounds.height - .5
+    petActor.style.translate = `${x * 10}px ${y * 7}px`
+  })
+}, { passive: true })
+habitat.addEventListener('pointerleave', resetPetOffset)
 
 function diary(fresh = false) {
   const list = $('#meals')
@@ -213,12 +248,16 @@ async function poll() {
     }
     if (!previewChanged) previewVersion = data.previewVersion
     $('#repo').classList.toggle('live',data.connected)
-    $('#name').textContent = data.connected ? data.repoName : 'Waiting for Git'
+    const repoName = $('#name')
+    const name = data.connected ? data.repoName : 'Waiting for Git'
+    if (repoName.textContent !== name) repoName.textContent = name
     canFeed = data.connected && data.demoEnabled
     form.hidden = !data.demoEnabled
     workshopLink.hidden = data.demoEnabled
     if (!data.demoEnabled) {
-      $('#start-copy').textContent = 'Make a Git commit in ' + data.repoName + ' to feed the kitten.'
+      const copy = $('#start-copy')
+      const instruction = 'Make a Git commit in ' + data.repoName + ' to feed the kitten.'
+      if (copy.textContent !== instruction) copy.textContent = instruction
     }
     updateFeedButton()
     if (cursor == null || data.revision < cursor) {
