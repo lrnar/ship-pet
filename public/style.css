@@ -396,7 +396,7 @@ h1 {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  .dock { background: #28201c; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .dock { background: linear-gradient(165deg, #352921c7, #211a17e0); }
 }
 
 .sr-only {
