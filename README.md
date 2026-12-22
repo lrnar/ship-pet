@@ -4,17 +4,19 @@
 
 Every new local Git commit feeds your kitten and refills its one-hour clock. At zero, the kitten becomes a ghost. Try the whole cycle in 25 seconds with **Demo Mode**.
 
-## Start the demo
+## Quick Start for Judges
 
-On Windows, double-click **Open Push or Perish.cmd** in this folder. It starts Push or Perish and opens the browser. Keep its terminal window open while you use the app.
+Install [Git](https://git-scm.com/downloads) and [Node.js 22 or later](https://nodejs.org/en/download). Open a terminal and run these three commands.
 
-With Node.js 22 or later and Git installed, you can also run this from a terminal in the project folder.
-
-```powershell
+```sh
+git clone https://github.com/lrnar/ship-pet.git
+cd ship-pet
 npm start
 ```
 
-Open [Push or Perish on your PC](http://127.0.0.1:4173). This command creates and watches a separate toy project in `data/demo-repo`. Keep the server terminal open while you use the app.
+Open [Push or Perish](http://127.0.0.1:4173/) and keep the terminal open. No `npm install` or GitHub sign-in is needed. The app creates a separate toy Git repository in `data/demo-repo` for demo commits.
+
+On Windows, you can also double-click **Open Push or Perish.cmd** in the cloned folder to launch the app.
 
 On the home screen, start typing a commit message. The field moves into the center of the pixel workshop. Choose **Commit & feed** to make a Git commit with your message in the demo repo and see its hash appear in the diary. You can also make a commit in the demo repo from a terminal.
 

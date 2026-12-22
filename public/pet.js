@@ -59,7 +59,7 @@ function renderPet(next) {
   }
   if (lost) {
     const meal = pet.lastMeal
-    $('#last-message').textContent = meal?.message ?? 'No meals yet'
+    $('#last-message').textContent = meal ? quotedMessage(meal) : 'No meals yet'
     const time = $('#last-time')
     time.hidden = !meal
     time.dateTime = meal?.fedAt ?? ''
@@ -233,6 +233,10 @@ habitat.addEventListener('pointermove', event => {
 }, { passive: true })
 habitat.addEventListener('pointerleave', resetPetOffset)
 
+function quotedMessage(meal) {
+  return '“' + meal.message + '”'
+}
+
 function diary(fresh = false) {
   const list = $('#meals')
   $('#empty').hidden = meals.length > 0
@@ -246,10 +250,10 @@ function diary(fresh = false) {
     time.textContent = new Date(meal.fedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})
     time.title = new Date(meal.fedAt).toLocaleString()
     row.querySelector('code').textContent = meal.hash.slice(0,7)
-    for (const key of ['message','line']) {
-      const field = row.querySelector('.'+key)
-      field.textContent = field.title = meal[key]
-    }
+    const message = row.querySelector('.message')
+    message.textContent = message.title = quotedMessage(meal)
+    const line = row.querySelector('.line')
+    line.textContent = line.title = meal.line
     if (fresh && !list.children.length) row.className = 'fresh'
     list.append(row)
   }
