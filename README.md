@@ -20,10 +20,10 @@ On the home screen, start typing a commit message. The field moves into the cent
 
 With the server running, open the [kitten and meal diary](http://127.0.0.1:4173/#workbench) directly. Scroll below the kitten to see the last five meals. No dependency install is required.
 
-1. Click **Demo Mode** in the upper-right of the scene, just below the repository name. The switch turns gold and a **DEMO MODE** badge appears beside it. A living kitten immediately gets a fresh **25 seconds**. Leave this off for the regular **one-hour** game.
+1. Click **Demo Mode** in the upper-right of the scene, just below the repository name. The switch turns gold. A living kitten immediately gets a fresh **25 seconds**. Leave this off for the regular **one-hour** game.
 2. Type **Ship kaya toast** and click **Commit & feed**, or run `npm run feed -- "Ship kaya toast"` in a second terminal in this folder. Either produces a real local Git commit in the toy repo. The button creates an empty commit. The terminal command also changes `snack.txt`.
 3. One new commit refills the clock without stacking. Below 25% the kitten trembles. At zero a pixel ghost shows the last meal and its time. Click **Adopt new kitten** for a fresh clock in the selected mode. A dead kitten stays dead through mode changes, commits and restarts.
-4. Click **Demo Mode** again to turn it off. The badge disappears. Normal mode uses the most recent meal or adoption time, including time with the laptop asleep or the server closed.
+4. Click **Demo Mode** again to turn it off. Normal mode uses the most recent meal or adoption time, including time with the laptop asleep or the server closed.
 
 The clock and mode are shared by tabs using the same server. The server saves the pet in the same atomic JSON file as the diary and seen hashes. It checks new Git commits in committer-time order, including while catching up after a restart. A commit made before the deadline can keep the pet alive. One made at or after the deadline cannot. Adoption retains the diary and seen hashes.
 
@@ -98,7 +98,9 @@ node server.mjs --repo "C:\path\to\toy-repo"
 
 The home portrait, pixel room, and kitten pose sheet are original ImageGen assets. The portrait prompt called for a ginger kitten in a blue bow tie on the right, warm editorial lighting, and dark space for the interface. The room prompt called for an amber-lit oak workshop with receding floor tiles and a separate foreground. The pose sheet prompt kept the ginger tabby and blue bow tie in four crisp, chunky pixel poses: hungry, waiting, eating, and happy.
 
-The built-in dark tab bar uses the Frost Veil proportions from Charles Liquid Glass on top of live page content. Its blur and translucent rim layer follow [Apple’s Liquid Glass material guidance](https://developer.apple.com/design/human-interface-guidelines/materials). Reduced-motion and reduced-transparency preferences have corresponding display modes.
+The bottom bar refracts the scene beneath it. Tap a tab or drag the glass selection to switch views. The spring responds to release velocity, and reduced motion keeps direct dragging with immediate settling.
+
+The Workshop panel is a local build of [Monaco Editor 0.55.1](https://github.com/microsoft/monaco-editor), the editor behind VS Code. It replays the real survival-clock code from `public/pet.js`. The editor bundle, worker, [MIT license](public/monaco/LICENSE.txt), and [third-party notices](public/monaco/ThirdPartyNotices.txt) are included for offline use.
 
 The home backdrop and finished workshop button and panel surfaces incorporate the texture from the [UI Resources white paper listing](https://ui-resources.com/?search=paper), sourced from [Texturelabs Stone 159](https://texturelabs.org/textures/stone_159/). The home gradient is a flattened, color-graded WebP. The original texture file is not distributed with Ship Pet.
 
