@@ -494,3 +494,120 @@ h1 {
     74% { transform: scale(1.04, .96); }
   }
 }
+
+/* The clock and mode switch stay above both the scene and the end screen. */
+.survival {
+  position: absolute;
+  z-index: 3;
+  inset: calc(var(--mast) + 10px) var(--gutter) auto;
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.survival [hidden], .survival[hidden], #memorial[hidden], #last-time[hidden] { display: none; }
+.life-meter, #demo-toggle {
+  color: #fff9ef;
+  background: #181311e8;
+  box-shadow: 0 3px 16px #13070640;
+  border: 1px solid #ffecd338;
+  border-radius: 16px;
+}
+.life-meter {
+  --tint: #95e4bd;
+  width: 174px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+  align-items: center;
+  padding: 10px 14px;
+  line-height: 1.1;
+}
+.life-meter svg { color: var(--tint); }
+.life-meter div, .mode-controls, #demo-toggle { display: flex; align-items: center; gap: 10px; }
+.life-meter div { justify-content: space-between; }
+#life-label { font-size: 12px; font-weight: 570; color: #f4e5d6; }
+#countdown { font-size: 20px; font-variant-numeric: tabular-nums; color: var(--tint); }
+#remaining {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  border: none;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #53463e;
+  appearance: none;
+  accent-color: var(--tint);
+}
+#remaining::-webkit-progress-bar { background: transparent; }
+#remaining::-webkit-progress-value { background: var(--tint); }
+#remaining::-moz-progress-bar { background: var(--tint); }
+.mode-controls { pointer-events: auto; }
+#demo-badge {
+  background: #ffce74;
+  color: #321b09;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 800;
+  letter-spacing: .075em;
+  padding: 6px 11px;
+  border-radius: 6px;
+}
+#demo-toggle, #adopt {
+  font: 660 14px/1.3 "Bricolage Grotesque", sans-serif;
+  min-height: 44px;
+  padding: 9px 14px;
+  cursor: pointer;
+}
+#demo-toggle span { width: 34px; padding: 3px; background: #766861; border-radius: 20px; }
+#demo-toggle span::after { content: ""; display: block; width: 14px; height: 14px; border-radius: 50%; background: white; }
+#demo-toggle[aria-checked=true] span { background: #ffce74; }
+#demo-toggle[aria-checked=true] span::after { background: #382313; transform: translateX(14px); }
+#demo-toggle:hover, #adopt:hover { filter: brightness(1.15); }
+#demo-toggle:focus-visible, #adopt:focus-visible { outline: 3px solid var(--blue); outline-offset: 4px; }
+#demo-toggle:disabled, #adopt:disabled { opacity: .7; cursor: wait; }
+#life-error:not(:empty) { position: absolute; right: 0; top: 110%; padding: 8px 12px; border-radius: 8px; background: #561e18; }
+[data-life=worried] .life-meter, [data-life=dead] .life-meter { --tint: #ff997e; }
+[data-life=worried] .pet-voice { border-color: #ff9375; color: #ffd9bf; background: #501d19; }
+[data-life=worried] .pet-voice::before { content: "!"; font-size: 24px; line-height: 1; color: #ffad70; font-weight: 800; }
+[data-life=worried] .mood-icon { display: none; }
+[data-pet-state=healthy] .pet-sprite { background-position: 0 100%; }
+[data-pet-state=healthy] [data-icon=happy] { display: block; }
+[data-life=dead] :is(.pet-actor, .intro, .composer) { display: none; }
+[data-life=dead] .scene { filter: grayscale(.72) brightness(.43); }
+#memorial {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--mast) + 82px) 20px var(--dock-clearance);
+  background: radial-gradient(ellipse, #1e192de8 5%, #17132691 68%);
+  text-align: center;
+}
+.ghost { width: clamp(102px, 18svh, 190px); flex: 0 1 auto; min-height: 60px; filter: drop-shadow(0 0 20px #cabbff44); }
+#end-title { margin: 5px 0; line-height: 1.1; font-size: clamp(34px,5.6svh,56px); }
+#farewell { color: #edddf4; font-size: 15px; }
+.last-meal { display: grid; gap: 2px; margin: 13px 0 18px; max-width: min(550px, 100%); line-height: 1.3; }
+.last-meal span, .last-meal time { font-size: 13px; color: #d8c8e4; }
+#last-message { font-size: 18px; overflow-wrap: anywhere; max-height: 3.9em; overflow: auto; }
+#adopt { background: #98daff; color: #10283a; padding: 12px 25px; border: none; border-radius: 30px; font-size: 16px; }
+[data-life=dead] .habitat { min-height: max(620px,100svh); }
+@media (max-width: 600px) {
+  .survival { inset-inline: 12px; top: var(--mast); }
+  .life-meter { padding: 9px 10px; width: 145px; gap: 5px 6px; }
+  #countdown { font-size: 17px; }
+  #life-label { font-size: 11px; }
+  .mode-controls { flex-direction: column-reverse; gap: 6px; align-items: end; }
+  #demo-toggle { gap: 7px; padding-inline: 10px; font-size: 13px; }
+  #demo-badge { font-size: 10px; }
+  #last-message { font-size: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-pet-state=worried] .pet-body { animation: tremble .55s steps(2) infinite; }
+  .ghost { animation: drift 2.4s ease-in-out infinite; }
+  @keyframes tremble { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+  @keyframes drift { 50% { transform: translateY(-6px); } }
+}

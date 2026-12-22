@@ -20,6 +20,38 @@
 
     <main class="dashboard" id="stage" data-pet-state="hungry" data-view="home">
       <section class="habitat" aria-label="Ship Pet">
+        <div class="survival" hidden>
+          <div class="life-meter">
+            <svg viewBox="0 0 16 14" width="21" height="19" aria-hidden="true" fill="currentColor" shape-rendering="crispEdges">
+              <path d="M2 0h4v2h4V0h4v2h2v5h-2v2h-2v2h-2v2H6v-2H4V9H2V7H0V2h2z"/>
+              <path d="M2 2h3v1H3v2H2z" fill="white"/>
+            </svg>
+            <div><span id="life-label">Time left</span><strong id="countdown" role="timer" aria-labelledby="life-label">60:00</strong></div>
+            <progress id="remaining" value="1" max="1" aria-label="Survival time remaining"></progress>
+          </div>
+          <div class="mode-controls">
+            <strong id="demo-badge" hidden>DEMO MODE</strong>
+            <button type="button" role="switch" id="demo-toggle" aria-checked="false" title="Use a 25-second clock for the live demo">
+              Demo Mode <span aria-hidden="true"></span>
+            </button>
+          </div>
+          <span id="life-error" role="status"></span>
+        </div>
+        <section id="memorial" aria-labelledby="end-title" hidden>
+          <svg class="ghost" role="img" aria-label="Pixel ghost kitten with a blue bow" viewBox="0 0 48 41" shape-rendering="crispEdges">
+            <path fill="#9ea9ff" d="M6 5h2v2h2v2H8v2H6V9H4V7h2zm34 12h2v2h2v2h-2v2h-2v-2h-2v-2h2zM2 25h2v4H2z"/>
+            <path fill="#ffe993" d="M18 2h12v1h3v3h-3v1H18V6h-3V3h3zm1 2v1h10V4z" fill-rule="evenodd"/>
+            <path fill="#8584cc" d="M10 9h5v2h3v2h12v-2h3V9h5v23h-2v5h-5v-2h-5v4h-5v-4h-4v2h-5v-4h-2z"/>
+            <path fill="#edebff" d="M11 9h3v2h3v2h14v-2h3V9h3v22h-2v4h-3v-2h-7v4h-3v-4h-6v2h-3v-4h-2z"/>
+            <path fill="#ffb1b4" d="M13 12h2v2h2v1h-4zm22 0h-2v2h-2v1h4zm-22 11h4v2h-4zm18 0h4v2h-4z"/>
+            <path fill="#43375e" d="M17 18h3v4h-3zm11 0h3v4h-3zm-6 4h4v2h-4zm-2 3h3v1h-3zm5 0h3v1h-3z"/>
+            <path fill="#60b1ed" d="M18 27h3v1h6v-1h3v5h-3v-1h-6v1h-3z"/><path fill="#337cae" d="M23 28h2v3h-2z"/>
+          </svg>
+          <h1 id="end-title">Time’s up</h1>
+          <p id="farewell">Your kitten used its last life.</p>
+          <div class="last-meal"><span>Last meal</span><strong id="last-message"></strong><time id="last-time"></time></div>
+          <button type="button" id="adopt">Adopt new kitten</button>
+        </section>
         <div class="intro">
           <h1 id="app-title">Feed your pet<br>with a commit.</h1>
           <p id="start-copy">Type a commit message to start.</p>
@@ -30,7 +62,7 @@
         <form class="composer" id="commit-form" data-glass="composer">
           <label for="commit-message">Commit message</label>
           <div class="composer-field">
-            <input id="commit-message" name="message" placeholder="Fix the login button" required maxlength="80" autocomplete="off">
+            <input id="commit-message" name="message" placeholder="Ship kaya toast" required maxlength="80" autocomplete="off">
             <button id="feed-button" type="submit" disabled>
               <span id="feed-label">Commit &amp; feed</span>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">

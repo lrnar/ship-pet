@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { appendFile, copyFile, cp, mkdtemp, mkdir, rm } from 'node:fs/promises';
+import { appendFile, copyFile, cp, readFile, mkdtemp, mkdir, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -45,10 +45,16 @@ async function getPort() {
   return port;
 }
 
-async function launch(demo = false) {
+async function launch(demo = false, now) {
   const port = await getPort();
   const args = [serverPath, '--repo', repo, '--state', statePath, '--port', String(port)];
   if (demo) args.push('--demo');
+  // Advance only this disposable server's clock. Git timestamps below come
+  // from real commits. The app and the host clock have no test overrides.
+  if (now !== undefined) {
+    assert.ok(Number.isSafeInteger(now));
+    args.unshift('--import', 'data:text/javascript,' + encodeURIComponent('Date.now = () => ' + now));
+  }
   const child = spawn(process.execPath, args, {
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
@@ -203,6 +209,97 @@ try {
   const buttonMeal = { hash, message: 'Refine the pixel workshop', revision: sixth.revision + 1 };
   const mealState = await waitFor('the browser demo meal', state => state.revision === buttonMeal.revision, sixth.revision);
   checkState(mealState, buttonMeal.revision, [buttonMeal, ...lastFive.slice(0, 4)], [buttonMeal]);
+
+  const saved = async () => JSON.parse(await readFile(statePath, 'utf8'));
+  async function act(action, expectedStatus = 200) {
+    const response = await fetch(origin() + '/' + action, { method: 'POST', headers: { Origin: origin() } });
+    assert.equal(response.status, expectedStatus);
+    if (response.ok) return response.json();
+  }
+  async function restartAt(at) {
+    await stop();
+    return launch(true, at);
+  }
+  function commitAt(at, message) {
+    gitEnv.GIT_COMMITTER_DATE = new Date(at).toISOString();
+    try { return commit(message); }
+    finally { delete gitEnv.GIT_COMMITTER_DATE; }
+  }
+  assert.equal(baseline.pet.durationMs, 3_600_000);
+  assert.equal(baseline.pet.lastMeal, null);
+  assert.ok(baseline.pet.adoptedAt);
+  assert.equal(mealState.pet.lastMeal.hash, hash);
+  const lastTime = Date.parse(mealState.pet.lastMeal.fedAt);
+  const start = Math.floor(lastTime / 1000) * 1000 + 90_000;
+  const normal = await restartAt(start);
+  assert.equal(normal.pet.remainingMs, 3_600_000 - (start - lastTime));
+  assert.equal((await fetch(origin() + '/demo-on', { method: 'POST' })).status, 403);
+  await act('adopt', 409);
+  const short = await act('demo-on');
+  assert.equal(short.demoMode, true);
+  assert.equal(short.remainingMs, 25_000, 'A meal older than 25s still gets a fresh demo');
+  assert.equal((await restartAt(start + 5000)).pet.remainingMs, 20_000);
+  assert.equal((await act('demo-on')).remainingMs, 20_000, 'A repeated setting must not refill');
+
+  await stop();
+  const one = commitAt(start + 10_000, 'Reset the clock');
+  const reset = await launch(true, start + 10_000);
+  assert.equal(reset.pet.lastMeal.hash, one.hash);
+  assert.equal(reset.pet.remainingMs, 25_000);
+  await stop();
+  const two = commitAt(start + 12_000, 'Never stack meals');
+  const capped = await launch(true, start + 12_000);
+  assert.equal(capped.pet.remainingMs, 25_000);
+  assert.equal(capped.pet.lastMeal.hash, two.hash);
+  assert.equal(capped.meals.length, 5);
+  assert.equal((await restartAt(start + 36_999)).pet.remainingMs, 1);
+  const expired = await restartAt(start + 37_000);
+  assert.equal(expired.pet.dead, true);
+  assert.equal(expired.pet.remainingMs, 0);
+  const persisted = (await saved()).pet;
+  assert.equal(persisted.dead, true);
+  assert.equal(persisted.lastMeal.message, two.message);
+  assert.equal(Date.parse(persisted.lastMeal.fedAt), start + 12_000);
+  assert.equal(Date.parse(persisted.diedAt), start + 37_000);
+  assert.equal((await act('demo-off')).dead, true);
+  assert.equal((await restartAt(start + 38_000)).pet.dead, true);
+  assert.equal((await serve({ Origin: origin() })).status, 409);
+  await stop();
+  const ignored = commitAt(start + 39_000, 'Cannot resurrect');
+  const stillDead = await launch(true, start + 40_000);
+  assert.equal(stillDead.pet.dead, true);
+  assert.equal(stillDead.revision, expired.revision);
+  assert.deepEqual(stillDead.pet.lastMeal, persisted.lastMeal);
+  assert.ok((await saved()).seen.includes(ignored.hash));
+  assert.equal((await act('demo-on')).dead, true);
+  const fresh = await act('adopt');
+  assert.equal(fresh.dead, false);
+  assert.equal(fresh.lastMeal, null);
+  assert.equal(fresh.demoMode, true);
+  assert.equal(fresh.remainingMs, 25_000);
+  assert.equal(Date.parse(fresh.adoptedAt), start + 40_000);
+  assert.equal((await readState()).meals[0].hash, two.hash);
+  assert.equal((await act('demo-off')).remainingMs, 3_600_000);
+
+  // A qualifying offline commit extends life from its Git committer time.
+  await stop();
+  const birth = Date.parse(fresh.adoptedAt);
+  const timely = commitAt(birth + 3_599_000, 'Just in time offline');
+  const resumed = await launch(true, birth + 3_700_000);
+  assert.equal(resumed.pet.dead, false);
+  assert.equal(resumed.pet.lastMeal.hash, timely.hash);
+  assert.equal(resumed.pet.remainingMs, 3_499_000);
+  assert.equal(Date.parse(resumed.pet.lastMeal.fedAt), birth + 3_599_000);
+  await stop();
+  const late = commitAt(birth + 7_200_000, 'One second too late offline');
+  const tooLate = await launch(true, birth + 7_210_000);
+  assert.equal(tooLate.pet.dead, true);
+  assert.equal(tooLate.revision, resumed.revision);
+  assert.equal(tooLate.pet.lastMeal.hash, timely.hash);
+  assert.ok((await saved()).seen.includes(late.hash));
+  assert.equal((await restartAt(birth + 7_220_000)).pet.dead, true);
+  assert.equal((await act('adopt')).remainingMs, 3_600_000);
+  console.log('Survival Lite passed (reset, no stacking, fresh Demo Mode, expiry, saved death, restart, adoption, offline timing).');
   console.log('Ship Pet verification passed (browser demo, history, hydration, restart, ordered batch, offline catch-up, last five).');
 } finally {
   await stop();

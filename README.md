@@ -16,6 +16,17 @@ Open [Ship Pet on your PC](http://127.0.0.1:4173). This command creates and watc
 
 On the home screen, start typing a commit message. The field moves into the center of the pixel workshop. Choose **Commit & feed** to make a Git commit with your message in the demo repo and see its hash appear in the diary. You can also make a commit in the demo repo from a terminal.
 
+## Survival Lite · stage demo
+
+With the server running, open the [kitten and meal diary](http://127.0.0.1:4173/#workbench) directly. Scroll below the kitten to see the last five meals. No dependency install is required.
+
+1. Click **Demo Mode** in the upper-right of the scene, just below the repository name. The switch turns gold and a **DEMO MODE** badge appears beside it. A living kitten immediately gets a fresh **25 seconds**. Leave this off for the regular **one-hour** game.
+2. Type **Ship kaya toast** and click **Commit & feed**, or run `npm run feed -- "Ship kaya toast"` in a second terminal in this folder. Either produces a real local Git commit in the toy repo. The button creates an empty commit. The terminal command also changes `snack.txt`.
+3. One new commit refills the clock without stacking. Below 25% the kitten trembles. At zero a pixel ghost shows the last meal and its time. Click **Adopt new kitten** for a fresh clock in the selected mode. A dead kitten stays dead through mode changes, commits and restarts.
+4. Click **Demo Mode** again to turn it off. The badge disappears. Normal mode uses the most recent meal or adoption time, including time with the laptop asleep or the server closed.
+
+The clock and mode are shared by tabs using the same server. The server saves the pet in the same atomic JSON file as the diary and seen hashes. It checks new Git commits in committer-time order, including while catching up after a restart. A commit made before the deadline can keep the pet alive. One made at or after the deadline cannot. Adoption retains the diary and seen hashes.
+
 ## Work together on GitHub
 
 Use one public GitHub repository under **Ship Happens** or either teammate’s account. The owner adds the other teammate as a collaborator with write access. Both teammates clone the same repository, and the `main` branch is the version you submit.
@@ -63,7 +74,7 @@ git -C data/demo-repo commit -m "Fix the start button"
 
 1. Put the second terminal on the left and the browser on the right. Start typing a message to enter the workshop and leave the kitten hungry.
 2. Make one commit and keep both windows visible. Watch the chomp and point out the matching commit message and short hash in the diary.
-3. Refresh the page. The diary keeps the meal and the pet stays hungry.
+3. Refresh the page. The meal remains in the diary exactly once and the clock keeps running.
 
 [Watch the 13-second backup clip of the original prototype](demo/ship-pet-demo.mp4).
 

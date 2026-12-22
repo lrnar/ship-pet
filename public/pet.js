@@ -17,6 +17,82 @@ let cursor, previewVersion, meals = [], queue = [], busy = false
 let canFeed = false, sending = false, pendingMeal, mealTimeout
 let pointerFrame, pointerX, pointerY
 
+// The server owns both timestamps and the dead flag. Interpolate between
+// snapshots to animate smoothly, including on wake from laptop sleep.
+const modeSwitch = $('#demo-toggle')
+const adoptButton = $('#adopt')
+let pet, observedAt, commandPending = false, generation = 0
+let pollTimer, reading = false, readAgain = false, actionVersion = 0
+
+function drawClock() {
+  if (!pet) return
+  const ms = Math.max(0, pet.remainingMs - Math.max(0, Date.now() - observedAt))
+  const seconds = Math.ceil(ms / 1000)
+  const label = String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0')
+  if ($('#countdown').textContent !== label) $('#countdown').textContent = label
+  $('#remaining').value = ms / pet.durationMs
+  const danger = ms < pet.durationMs / 4
+  stage.dataset.life = pet.dead ? 'dead' : danger ? 'worried' : 'safe'
+  if (pet.dead || sending || busy || pendingMeal) return
+  const idle = danger ? 'worried' : pet.lastMeal ? 'healthy' : 'hungry'
+  if (stage.dataset.petState !== idle) state(idle)
+}
+
+function renderPet(next) {
+  const changed = pet && (pet.adoptedAt !== next.adoptedAt || pet.dead !== next.dead)
+  const lost = !pet?.dead && next.dead
+  pet = next
+  observedAt = Date.now()
+  $('.survival').hidden = false
+  modeSwitch.setAttribute('aria-checked', String(pet.demoMode))
+  $('#demo-badge').hidden = !pet.demoMode
+  $('#memorial').hidden = !pet.dead
+  if (changed) {
+    ++generation
+    busy = false
+    queue = []
+    messageInput.value = ''
+    finishDemoMeal()
+  }
+  if (lost) {
+    const meal = pet.lastMeal
+    $('#last-message').textContent = meal?.message ?? 'No meals yet'
+    const time = $('#last-time')
+    time.hidden = !meal
+    time.dateTime = meal?.fedAt ?? ''
+    time.textContent = meal ? new Date(meal.fedAt).toLocaleString() : ''
+    $('#announce').textContent = 'Time’s up. Adopt a new kitten to play again.'
+  }
+  messageInput.disabled = pet.dead
+  drawClock()
+  updateFeedButton()
+  return changed
+}
+
+async function changePet(action) {
+  if (commandPending) return
+  commandPending = true
+  ++actionVersion
+  modeSwitch.disabled = adoptButton.disabled = true
+  $('#life-error').textContent = ''
+  try {
+    const response = await fetch('/' + action, { method: 'POST', signal: AbortSignal.timeout(8000) })
+    if (response.ok) renderPet(await response.json())
+    else if (response.status !== 409) throw Error()
+  } catch {
+    $('#life-error').textContent = 'Check the connection and try again.'
+  } finally {
+    modeSwitch.disabled = adoptButton.disabled = false
+    commandPending = false
+    ++actionVersion
+    poll()
+  }
+}
+modeSwitch.addEventListener('click', () => changePet(pet.demoMode ? 'demo-off' : 'demo-on'))
+adoptButton.addEventListener('click', () => changePet('adopt'))
+setInterval(drawClock, 150)
+document.addEventListener('visibilitychange', () => { if (!document.hidden) poll() })
+
 function stopMove(element) {
   moves.get(element)?.cancel()
   moves.delete(element)
@@ -70,7 +146,8 @@ window.addEventListener('popstate', () => syncView(true))
 
 function openWorkbench() {
   if (location.hash !== '#workbench') {
-    history.pushState({ shipWorkbench: true }, '', '#workbench')
+    try { history.pushState({ shipWorkbench: true }, '', '#workbench') }
+    catch { location.hash = 'workbench' }
     showView('workbench')
   }
 }
@@ -100,7 +177,8 @@ homeTab.addEventListener('click', event => {
   if (history.state?.shipWorkbench) {
     history.back()
   } else {
-    history.replaceState(null, '', location.pathname + location.search)
+    try { history.replaceState(null, '', location.href.split('#')[0]) }
+    catch { location.hash = '' }
     showView('home')
   }
 })
@@ -153,7 +231,7 @@ function diary(fresh = false) {
 }
 
 function updateFeedButton() {
-  feedButton.disabled = !canFeed || !messageInput.value.trim() || sending || !!pendingMeal || busy
+  feedButton.disabled = pet?.dead || !canFeed || !messageInput.value.trim() || sending || !!pendingMeal || busy
   const label = $('#feed-label')
   const next = sending ? 'Making a commit…' : pendingMeal || busy ? 'Serving a meal…' : 'Commit & feed'
   if (label.textContent !== next) label.textContent = next
@@ -182,6 +260,7 @@ form.addEventListener('submit', async event => {
       body: JSON.stringify({ message }),
       signal: AbortSignal.timeout(8000),
     })
+    if (result.status === 409) { poll(); return }
     if (!result.ok) throw Error()
     const { hash } = await result.json()
     if (messageInput.value.trim() === message) messageInput.value = ''
@@ -197,10 +276,13 @@ form.addEventListener('submit', async event => {
   } finally {
     sending = false
     updateFeedButton()
+    poll()
   }
 })
 
 const moods = {
+  healthy: ['Healthy', 'That hit the spot!', 'A healthy pixel kitten holding up a paw'],
+  worried: ['Worried', 'Quick, ship something!', 'A worried kitten trembling with drooping ears'],
   hungry: ['Hungry', 'Got a commit for me?', 'The hungry kitten slouches with drooping ears'],
   waiting: ['Waiting for Git', 'I smell a commit.', 'The kitten perks up and leans forward'],
   eating: ['Eating', 'Chomp!', 'The kitten leans in and takes a bite with its eyes closed'],
@@ -220,27 +302,37 @@ const delay = ms => new Promise(resolve => setTimeout(resolve,ms))
 async function feed() {
   if (busy || !queue.length) return
   busy = true
+  const run = generation
+  openWorkbench()
   updateFeedButton()
   while (queue.length) {
     const meal = queue.shift()
     state('eating', 'Commit ' + meal.hash.slice(0, 7))
     await delay(850)
+    if (generation !== run) return
     meals = [meal,...meals].slice(0,5)
     diary(true)
     $('#announce').textContent = 'Ate '+meal.message+'. '+meal.line
     await delay(850)
+    if (generation !== run) return
     state('happy')
     await delay(queue.length ? 1200 : 2850)
+    if (generation !== run) return
   }
-  state('hungry')
   busy = false
+  drawClock()
   updateFeedButton()
 }
 async function poll() {
+  if (reading) { readAgain = true; return }
+  clearTimeout(pollTimer)
+  reading = true
+  const version = actionVersion
   try {
     const result = await fetch('/pet-state'+(cursor == null ? '' : '?after='+cursor), {cache:'no-store',signal:AbortSignal.timeout(6000)})
     if (!result.ok) throw Error()
     const data = await result.json()
+    if (version !== actionVersion || commandPending) return
     const previewChanged = previewVersion && data.previewVersion && previewVersion !== data.previewVersion
     if (previewChanged && !busy && !sending && !pendingMeal) {
       location.reload()
@@ -259,8 +351,8 @@ async function poll() {
       const instruction = 'Make a Git commit in ' + data.repoName + ' to feed the kitten.'
       if (copy.textContent !== instruction) copy.textContent = instruction
     }
-    updateFeedButton()
-    if (cursor == null || data.revision < cursor) {
+    const changed = renderPet(data.pet)
+    if (changed || pet.dead || cursor == null || data.revision < cursor) {
       meals = data.meals.slice(0,5)
       diary()
     } else {
@@ -274,7 +366,9 @@ async function poll() {
     canFeed = false
     updateFeedButton()
   } finally {
-    setTimeout(poll,1000)
+    reading = false
+    pollTimer = setTimeout(poll, readAgain ? 0 : pet?.demoMode && !pet.dead ? 300 : 1000)
+    readAgain = false
   }
 }
 poll()
@@ -309,7 +403,7 @@ function drawCommit(x, y, size) {
 function playReaction(next) {
   cancelAnimationFrame(reactionFrame)
   ctx.clearRect(0, 0, canvas.width, canvas.height)
-  if (next === 'hungry' || next === 'waiting') return
+  if (next !== 'happy' && next !== 'eating') return
 
   if (reduced.matches) {
     if (next === 'eating') drawCommit(muzzle.x, muzzle.y + 20, .75)

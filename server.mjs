@@ -63,16 +63,19 @@ function reader(repo) {
       }
     }
     const output = await git('log', '--reverse', '--topo-order', '--no-show-signature',
-      '--no-notes', '--encoding=UTF-8', '-z', '--format=%H%x00%s', ...range, '--')
+      '--no-notes', '--encoding=UTF-8', '-z', '--format=%H%x00%ct%x00%s', ...range, '--')
     if (!output) return []
     const fields = output.split('\0')
-    if (fields.pop() !== '' || fields.length % 2) throw Error('Incomplete history')
+    if (fields.pop() !== '' || fields.length % 3) throw Error('Incomplete history')
     const result = []
-    for (let i = 0; i < fields.length; i += 2) {
+    for (let i = 0; i < fields.length; i += 3) {
       if (!hashPattern.test(fields[i])) throw Error('Invalid commit hash')
-      result.push({ hash: fields[i], message: fields[i+1] || '(no subject)' })
+      const committedAt = Number(fields[i+1]) * 1000
+      if (!Number.isSafeInteger(committedAt)) throw Error('Invalid commit time')
+      result.push({ hash: fields[i], committedAt, message: fields[i+2] || '(no subject)' })
     }
-    return result
+    // Process offline meals in event time. Keep Git's ordering for ties.
+    return result.sort((a, b) => a.committedAt - b.committedAt)
   }
   return { git, head, commits }
 }
@@ -120,13 +123,47 @@ async function save(file, state) {
   }
 }
 
+// Survival Lite. All anchors are wall-clock timestamps. Polls and page
+// reloads only observe the clock. Only an explicit adoption clears death.
+function adopt(now, demoMode = false) {
+  return { adoptedAt: new Date(now).toISOString(), lastMeal: null,
+    demoMode, demoStartedAt: null, dead: false, diedAt: null }
+}
+
+function clock(pet, now) {
+  const durationMs = pet.demoMode ? 25_000 : 3_600_000
+  const last = Date.parse(pet.lastMeal?.fedAt ?? pet.adoptedAt)
+  const start = pet.demoMode && pet.demoStartedAt ? Math.max(last, Date.parse(pet.demoStartedAt)) : last
+  const deadline = start + durationMs
+  const remainingMs = pet.dead ? 0 : Math.max(0, Math.min(durationMs, deadline - now))
+  return { ...pet, durationMs, remainingMs, deadline }
+}
+
+function expire(pet, at) {
+  if (pet.dead) return
+  const { deadline } = clock(pet, at)
+  if (at >= deadline) {
+    pet.dead = true
+    pet.diedAt = new Date(deadline).toISOString()
+  }
+}
+
+function validPet(pet) {
+  const date = value => typeof value === 'string' && Number.isFinite(Date.parse(value))
+  return pet && date(pet.adoptedAt) && typeof pet.demoMode === 'boolean' &&
+    (pet.demoStartedAt === null || date(pet.demoStartedAt)) &&
+    typeof pet.dead === 'boolean' && (pet.dead ? date(pet.diedAt) : pet.diedAt === null) &&
+    (pet.lastMeal === null || (date(pet.lastMeal?.fedAt) && typeof pet.lastMeal.message === 'string' &&
+      hashPattern.test(pet.lastMeal.hash)))
+}
+
 async function load(file, repo) {
   let raw
   try { raw = await readFile(file, 'utf8') }
   catch (error) { if (error.code === 'ENOENT') return null; throw error }
   const state = JSON.parse(raw)
   if (state.repo !== repo) throw Error('State file belongs to another repository')
-  if (state.version !== 1 || !(state.head === null || hashPattern.test(state.head)) ||
+  if (![1, 2].includes(state.version) || (state.version === 2 && !validPet(state.pet)) || !(state.head === null || hashPattern.test(state.head)) ||
       !Array.isArray(state.seen) || !state.seen.every(id => hashPattern.test(id)) ||
       !Array.isArray(state.meals) || !state.meals.every((meal, i) =>
         meal.revision === i + 1 && hashPattern.test(meal.hash) &&
@@ -154,12 +191,19 @@ async function watch(repo, file, lineFile) {
 
   async function poll() {
     const id = await head()
-    if (state?.head !== id) {
+    const changed = state?.head !== id
+    const now = Date.now()
+    // A v1 diary already contains meal timestamps. Preserve them on upgrade.
+    const last = state?.meals.at(-1)
+    const pet = state?.pet ? { ...state.pet } :
+      { ...adopt(last ? Date.parse(last.fedAt) : now), lastMeal: last ?? null }
+    let next = { ...state, version: 2, repo, head: id, pet }
+
+    if (changed) {
       const seen = new Set(state?.seen)
       const meals = state ? [...state.meals] : []
       if (!state) {
-        // Seed every existing ref, plus a detached HEAD. Only subsequent
-        // changes to HEAD can feed the pet.
+        // Register every existing ref as history, including detached HEAD.
         const history = await git('rev-list', '--all', ...(id ? [id] : []), '--')
         for (const hash of history ? history.split(/\r?\n/) : []) {
           if (!hashPattern.test(hash)) throw Error('Invalid history')
@@ -167,14 +211,29 @@ async function watch(repo, file, lineFile) {
         }
       } else if (id) {
         const phrases = await lines(lineFile)
-        for (const commit of await commits(id, state.head)) {
-          if (seen.has(commit.hash)) continue
-          seen.add(commit.hash)
-          meals.push({ revision: meals.length + 1, ...commit, fedAt: new Date().toISOString(),
+        for (const { hash, message, committedAt } of await commits(id, state.head)) {
+          if (seen.has(hash)) continue
+          // Even ignored commits must never feed a later kitten.
+          seen.add(hash)
+          if (pet.dead) continue
+          const anchor = Date.parse(pet.lastMeal?.fedAt ?? pet.adoptedAt)
+          // Git timestamps are whole seconds. A commit in the adoption
+          // second is eligible, but cannot move the clock backwards.
+          if (committedAt < Math.floor(anchor / 1000) * 1000) continue
+          const at = Math.max(anchor, Math.min(committedAt, now))
+          expire(pet, at)
+          if (pet.dead) continue
+          const fedAt = new Date(at).toISOString()
+          pet.lastMeal = { hash, message, fedAt }
+          meals.push({ revision: meals.length + 1, ...pet.lastMeal,
             line: phrases[meals.length % phrases.length] })
         }
       }
-      const next = { version: 1, repo, head: id, seen: [...seen], meals }
+      next = { ...next, seen: [...seen], meals }
+    }
+    // Only check the current time AFTER replaying the unseen commits.
+    expire(pet, now)
+    if (changed || state?.version !== 2 || state.pet.dead !== pet.dead) {
       await save(file, next)
       state = next
     }
@@ -182,22 +241,64 @@ async function watch(repo, file, lineFile) {
   }
 
   await poll()
+  // A single queue prevents a pending poll from overwriting an adoption,
+  // toggle or committed meal with an older snapshot.
+  let tail = Promise.resolve()
+  function serial(task) {
+    const job = tail.then(task)
+    tail = job.catch(() => {})
+    return job
+  }
   let pending = false
   setInterval(async () => {
     if (pending) return
     pending = true
-    try { await poll() }
+    try { await serial(poll) }
     catch (error) {
       if (connected) console.warn('Git polling paused, retrying:', error.message)
       connected = false
     } finally { pending = false }
   }, 2000).unref()
 
-  return after => ({
-    revision: state.meals.length, repoName: basename(repo), connected,
-    meals: state.meals.slice(-5).reverse(),
-    events: after === null ? [] : state.meals.slice(after)
-  })
+  async function snapshot(after) {
+    if (!state.pet.dead && !clock(state.pet, Date.now()).remainingMs) await serial(poll)
+    return {
+      revision: state.meals.length, repoName: basename(repo), connected,
+      pet: clock(state.pet, Date.now()),
+      meals: state.meals.slice(-5).reverse(),
+      events: after === null ? [] : state.meals.slice(after)
+    }
+  }
+
+  function command(action, message) {
+    return serial(async () => {
+      await poll()
+      const now = Date.now()
+      let pet = { ...state.pet }
+      if (action === 'feed') {
+        if (pet.dead) return null
+        const hash = await createDemoMeal(repo, message)
+        await poll()
+        return { hash }
+      }
+      if (action === 'adopt') {
+        if (!pet.dead) return null
+        pet = adopt(now, pet.demoMode)
+      } else {
+        const enabled = action === 'demo-on'
+        // Idempotent in case two open tabs request the same setting.
+        if (pet.demoMode === enabled) return clock(pet, now)
+        pet.demoMode = enabled
+        pet.demoStartedAt = enabled && !pet.dead ? new Date(now).toISOString() : null
+        expire(pet, now)
+      }
+      const next = { ...state, pet }
+      await save(file, next)
+      state = next
+      return clock(pet, now)
+    })
+  }
+  return { snapshot, command }
 }
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript',
@@ -215,7 +316,7 @@ async function start() {
   }
   const key = createHash('sha256').update(repo).digest('hex')
   const file = resolve(values.state ?? join(homedir(), '.ship-pet', key + '.json'))
-  let snapshot
+  let game
   let previewVersion = randomUUID()
   let makingDemoMeal = false
 
@@ -229,9 +330,15 @@ async function start() {
     if (!['127.0.0.1', 'localhost'].some(name => host === name + ':' + server.address().port ||
         (server.address().port === 80 && host === name)) ||
         (req.headers.origin && req.headers.origin !== 'http://' + host)) return send(403, 'Forbidden')
-    if (!snapshot) return send(503, 'Reading Git history')
+    if (!game) return send(503, 'Reading Git history')
     try {
       const url = new URL(req.url, 'http://' + host)
+      if (req.method === 'POST' && ['/adopt', '/demo-on', '/demo-off'].includes(url.pathname)) {
+        if (req.headers.origin !== 'http://' + host) return send(403, 'Forbidden')
+        const pet = await game.command(url.pathname.slice(1))
+        if (!pet) return send(409, 'Kitten is still alive')
+        return send(200, JSON.stringify(pet), 'application/json')
+      }
       if (url.pathname === '/demo-feed' && req.method === 'POST') {
         if (!values.demo || req.headers.origin !== 'http://' + host) return send(403, 'Demo feeding unavailable')
         const message = await demoMessage(req)
@@ -239,8 +346,9 @@ async function start() {
         if (makingDemoMeal) return send(409, 'A demo commit is already being created')
         makingDemoMeal = true
         try {
-          const hash = await createDemoMeal(repo, message)
-          return send(201, JSON.stringify({ hash }), 'application/json')
+          const meal = await game.command('feed', message)
+          if (!meal) return send(409, 'Adopt a new kitten first')
+          return send(201, JSON.stringify(meal), 'application/json')
         } catch (error) {
           console.warn('Could not create demo commit:', error.message)
           return send(500, 'Could not make a demo commit')
@@ -252,7 +360,7 @@ async function start() {
       if (url.pathname === '/pet-state') {
         const after = url.searchParams.get('after')
         if (after !== null && (!/^\d+$/.test(after) || !Number.isSafeInteger(Number(after)))) return send(400, 'Invalid revision')
-        const pet = snapshot(after === null ? null : Number(after))
+        const pet = await game.snapshot(after === null ? null : Number(after))
         return send(200, JSON.stringify({ ...pet, previewVersion, demoEnabled: !!values.demo }), 'application/json')
       }
       const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1))
@@ -266,7 +374,7 @@ async function start() {
   server.listen(Number(port), '127.0.0.1')
   await once(server, 'listening')
   try {
-    snapshot = await watch(repo, file, resolve(values.lines ?? join(here, 'meal-lines.json')))
+    game = await watch(repo, file, resolve(values.lines ?? join(here, 'meal-lines.json')))
     let previewTimer
     const watcher = watchDirectory(web, { recursive: true, persistent: false }, () => {
       clearTimeout(previewTimer)
