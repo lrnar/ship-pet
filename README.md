@@ -78,8 +78,6 @@ git -C data/demo-repo commit -m "Fix the start button"
 2. Make one commit and keep both windows visible. Watch the chomp and point out the matching commit message and short hash in the diary.
 3. Refresh the page. The meal remains in the diary exactly once and the clock keeps running.
 
-[Watch the 13-second backup clip of the original prototype](demo/original-prototype.mp4).
-
 James can edit [meal-lines.json](meal-lines.json) with his own lines. New meals use those lines in order and cycle back to the first.
 
 ## Repeat the test

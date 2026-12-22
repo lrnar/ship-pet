@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs, promisify } from 'node:util'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const web = join(here, 'public')
+const web = await realpath(join(here, 'public'))
 const run = promisify(execFile)
 const hashPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
 const options = Object.fromEntries(['repo', 'state', 'lines', 'port'].map(key => [key, { type: 'string' }]))
