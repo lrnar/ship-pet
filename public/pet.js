@@ -4,6 +4,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const form = $('#commit-form')
 const workshopLink = $('#workshop-link')
 const messageInput = $('#commit-message')
+const inputSurface = $('.input-surface')
 const feedButton = $('#feed-button')
 const feedback = $('#start-feedback')
 const habitat = $('.habitat')
@@ -13,6 +14,8 @@ const selection = $('.dock-selection')
 const homeTab = $('#home-tab')
 const workshopTab = $('#workshop-tab')
 const moves = new WeakMap()
+const composerTiming = { duration: 290, easing: 'cubic-bezier(.32, .72, 0, 1)' }
+const tabTiming = { duration: 320, easing: 'cubic-bezier(.645, .045, .355, 1)' }
 let cursor, previewVersion, meals = [], queue = [], busy = false
 let canFeed = false, sending = false, pendingMeal, mealTimeout
 let pointerFrame, pointerX, pointerY
@@ -99,30 +102,45 @@ function stopMove(element) {
   delete element.dataset.moving
 }
 
-function moveFrom(element, anchor, before) {
-  if (!before?.width || before.bottom <= 0 || before.top >= innerHeight) return
-  const after = anchor.getBoundingClientRect()
-  const x = before.left - after.left
-  const y = before.top - after.top
-  if (!after.width || Math.abs(x) + Math.abs(y) < 1) return
-
+function playMove(element, keyframes, timing) {
   element.dataset.moving = ''
-  const motion = element.animate([
-    { transform: `translate(${x}px, ${y}px)` },
-    { transform: 'none' },
-  ], { duration: 210, easing: 'cubic-bezier(.2, .75, .25, 1)' })
+  const motion = element.animate(keyframes, timing)
   moves.set(element, motion)
   motion.finished.then(() => {
     if (moves.get(element) === motion) stopMove(element)
   }, () => {})
 }
 
+function moveComposer(before) {
+  if (!before?.width || before.bottom <= 0 || before.top >= innerHeight) return
+  const after = inputSurface.getBoundingClientRect()
+  if (!after.width) return
+
+  const x = before.left - after.left
+  const y = before.top - after.top
+  const widthRatio = before.width / after.width
+  if (Math.abs(x) + Math.abs(y) < 1 && Math.abs(before.width - after.width) < 1) return
+
+  const lift = Math.min(9, Math.abs(x) * .06, Math.abs(y) * .06)
+  const frames = [0, .25, .5, .75, 1].map(progress => ({
+    transform: `translate(${x * (1 - progress)}px, ${y * (1 - progress) - lift * Math.sin(Math.PI * progress)}px)`,
+  }))
+  playMove(form, frames, composerTiming)
+  if (Math.abs(before.width - after.width) >= 1) {
+    playMove(inputSurface, [
+      { transform: `scaleX(${widthRatio})` },
+      { transform: 'scaleX(1)' },
+    ], composerTiming)
+  }
+}
+
 function showView(view, animate = true) {
   if (stage.dataset.view === view) return
   const motion = animate && !reduced.matches
-  const oldInput = motion && messageInput.getBoundingClientRect()
-  const oldSelection = motion && selection.getBoundingClientRect()
+  const oldInput = motion && inputSurface.getBoundingClientRect()
+  const oldSelection = motion && getComputedStyle(selection).transform
   stopMove(form)
+  stopMove(inputSurface)
   stopMove(selection)
 
   stage.dataset.view = view
@@ -133,8 +151,14 @@ function showView(view, animate = true) {
   selected.setAttribute('aria-current', 'page')
   if (view === 'home') resetPetOffset()
 
-  moveFrom(form, messageInput, oldInput)
-  moveFrom(selection, selection, oldSelection)
+  moveComposer(oldInput)
+  if (oldSelection) {
+    // The highlight and its animation use the same transform, so a reversal starts mid-bar.
+    playMove(selection, [
+      { transform: oldSelection },
+      { transform: view === 'home' ? 'translateX(0)' : 'translateX(100%)' },
+    ], tabTiming)
+  }
 }
 
 function syncView(animate) {
@@ -200,7 +224,11 @@ habitat.addEventListener('pointermove', event => {
     const bounds = habitat.getBoundingClientRect()
     const x = (pointerX - bounds.left) / bounds.width - .5
     const y = (pointerY - bounds.top) / bounds.height - .5
-    petActor.style.translate = `${x * 10}px ${y * 7}px`
+    const ratio = window.devicePixelRatio
+    const dx = Math.round(x * 10 * ratio) / ratio
+    const dy = Math.round(y * 7 * ratio) / ratio
+    const offset = `${dx}px ${dy}px`
+    if (petActor.style.translate !== offset) petActor.style.translate = offset
   })
 }, { passive: true })
 habitat.addEventListener('pointerleave', resetPetOffset)
