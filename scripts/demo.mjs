@@ -77,7 +77,7 @@ try {
       prepareRepo();
       const watchArgs = mode === undefined ? [] : ['--watch'];
       const server = spawn(process.execPath, [
-        ...watchArgs, join(app, 'server.mjs'), '--repo', repo, '--state', join(data, 'pet-state.json'),
+        ...watchArgs, join(app, 'server.mjs'), '--repo', repo, '--state', join(data, 'pet-state.json'), '--demo',
       ], { stdio: 'inherit' });
       process.on('SIGINT', () => server.kill());
       process.on('SIGTERM', () => server.kill());

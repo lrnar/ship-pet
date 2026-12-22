@@ -14,6 +14,7 @@ const web = join(here, 'public')
 const run = promisify(execFile)
 const hashPattern = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/
 const options = Object.fromEntries(['repo', 'state', 'lines', 'port'].map(key => [key, { type: 'string' }]))
+options.demo = { type: 'boolean' }
 
 // Don't inherit a Git directory from a calling hook or let Git invoke a pager,
 // hook, signature checker, or network fetch while reading local history.
@@ -74,6 +75,38 @@ function reader(repo) {
     return result
   }
   return { git, head, commits }
+}
+
+async function createDemoMeal(repo, message) {
+  const { git, head } = reader(repo)
+  const previous = await head()
+  if (!previous) throw Error('The demo repository has no starting commit')
+  const tree = await git('rev-parse', `${previous}^{tree}`)
+  // An empty commit leaves the demo worktree and any staged changes alone.
+  const hash = await git('-c', 'commit.gpgSign=false', 'commit-tree', tree, '-p', previous, '-m', message)
+  await git('update-ref', 'HEAD', hash, previous)
+  return hash
+}
+
+async function demoMessage(req) {
+  if (req.headers['content-type'] !== 'application/json') return null
+  const chunks = []
+  let length = 0
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    length += chunk.length
+    if (length > 4096) {
+      req.resume()
+      return null
+    }
+    chunks.push(chunk)
+  }
+  try {
+    const { message } = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    const trimmed = typeof message === 'string' ? message.trim() : ''
+    return trimmed.length && trimmed.length <= 80 && !/[\p{Cc}\u2028\u2029]/u.test(trimmed) ? trimmed : null
+  } catch {
+    return null
+  }
 }
 
 async function save(file, state) {
@@ -177,10 +210,14 @@ async function start() {
   const port = values.port ?? '4173'
   if (!/^\d+$/.test(port) || Number(port) > 65535) throw Error('Invalid port')
   const repo = await realpath(values.repo)
+  if (values.demo && repo !== join(await realpath(here), 'data', 'demo-repo')) {
+    throw Error('Browser feeding is available only for the built-in demo repository')
+  }
   const key = createHash('sha256').update(repo).digest('hex')
   const file = resolve(values.state ?? join(homedir(), '.ship-pet', key + '.json'))
   let snapshot
   let previewVersion = randomUUID()
+  let makingDemoMeal = false
 
   const server = createServer(async (req, res) => {
     const send = (status, body, type = 'text/plain') => {
@@ -192,15 +229,31 @@ async function start() {
     if (!['127.0.0.1', 'localhost'].some(name => host === name + ':' + server.address().port ||
         (server.address().port === 80 && host === name)) ||
         (req.headers.origin && req.headers.origin !== 'http://' + host)) return send(403, 'Forbidden')
-    if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'Method not allowed')
     if (!snapshot) return send(503, 'Reading Git history')
     try {
       const url = new URL(req.url, 'http://' + host)
+      if (url.pathname === '/demo-feed' && req.method === 'POST') {
+        if (!values.demo || req.headers.origin !== 'http://' + host) return send(403, 'Demo feeding unavailable')
+        const message = await demoMessage(req)
+        if (!message) return send(400, 'Enter a single-line commit message of up to 80 characters')
+        if (makingDemoMeal) return send(409, 'A demo commit is already being created')
+        makingDemoMeal = true
+        try {
+          const hash = await createDemoMeal(repo, message)
+          return send(201, JSON.stringify({ hash }), 'application/json')
+        } catch (error) {
+          console.warn('Could not create demo commit:', error.message)
+          return send(500, 'Could not make a demo commit')
+        } finally {
+          makingDemoMeal = false
+        }
+      }
+      if (req.method !== 'GET' && req.method !== 'HEAD') return send(405, 'Method not allowed')
       if (url.pathname === '/pet-state') {
         const after = url.searchParams.get('after')
         if (after !== null && (!/^\d+$/.test(after) || !Number.isSafeInteger(Number(after)))) return send(400, 'Invalid revision')
         const pet = snapshot(after === null ? null : Number(after))
-        return send(200, JSON.stringify({ ...pet, previewVersion }), 'application/json')
+        return send(200, JSON.stringify({ ...pet, previewVersion, demoEnabled: !!values.demo }), 'application/json')
       }
       const name = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1))
       if (!name.split('/').every(part => /^[\w-][\w.-]*$/.test(part))) return send(404, 'Not found')

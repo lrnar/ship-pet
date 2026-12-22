@@ -2,52 +2,66 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#030305">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
   <title>Ship Pet · Ship Happens</title>
   <link rel="stylesheet" href="style.css">
   <script defer src="pet.js"></script>
 </head>
 <body>
-<div class="shell">
-  <header class="topbar">
-    <div class="brand">
-      <span class="mark" aria-hidden="true">
-        <svg viewBox="0 0 16 16" shape-rendering="crispEdges">
-          <path fill="currentColor" d="M2 1h4v1h1v1h2V2h1V1h4v1h1v1h1v5h-1v1h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3v-1H2V9H1V8H0V3h1V2h1z"/>
-          <path fill="#fff0f7" d="M2 2h4v1h1v1h2V3h1V2h4v1h1v5h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V9H2V8H1V3h1z"/>
-          <path fill="#ff69cc" d="M2 7h2v2h2v2h2v1h2v-1h1v-1h1V9h1V8h1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V9H2z"/>
-        </svg>
-      </span>
-      <div>
-        <h1>Ship Pet</h1>
-        <p class="team">Ship Happens</p>
-      </div>
-    </div>
-    <div id="repo"><i aria-hidden="true"></i><span id="name">Connecting…</span></div>
-  </header>
-  <main>
-    <section class="card" id="stage" data-pet-state="hungry" aria-label="Pet habitat">
-      <div class="scene">
-        <canvas width="600" height="480" role="img" aria-label="A sprout-topped orange kitten in a neon pixel meadow"></canvas>
-        <div id="bubble">Got a commit?</div>
-      </div>
-      <div class="status"><strong id="mood">Hungry</strong><span id="hint">Commit to feed me</span></div>
-    </section>
-    <section class="card diary" aria-labelledby="diary-title">
-      <div class="diary-head">
-        <span class="diary-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M6 5.5A2.5 2.5 0 0 1 8.5 3H20v17.5H8.5a2.5 2.5 0 0 1 0-5H20M6 5.5V18M10 7h6m-6 4h4"/>
-          </svg>
-        </span>
+  <div class="shell">
+    <header class="topbar">
+      <p class="team">Ship Happens</p>
+      <p class="wordmark">Ship Pet</p>
+      <div id="repo"><span class="repo-dot" aria-hidden="true"></span><span id="name">Connecting to Git…</span></div>
+    </header>
+
+    <main class="dashboard" id="stage" data-pet-state="hungry" data-view="home">
+      <section class="habitat" aria-label="Ship Pet">
+        <div class="intro">
+          <h1 id="app-title">Feed your pet<br>with a commit.</h1>
+          <p id="start-copy">Type a commit message to start.</p>
+          <a id="workshop-link" href="#workbench" hidden>Open workshop</a>
+        </div>
+        <h1 class="workbench-heading sr-only">Commit workshop</h1>
+
+        <form class="composer" id="commit-form">
+          <label for="commit-message">Commit message</label>
+          <div class="composer-field">
+            <input id="commit-message" name="message" placeholder="Fix the login button" required maxlength="80" autocomplete="off">
+            <button id="feed-button" type="submit" disabled>
+              <span id="feed-label">Commit &amp; feed</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M4 12h15m-6-6 6 6-6 6"/>
+              </svg>
+            </button>
+          </div>
+          <p id="start-feedback" role="status"></p>
+        </form>
+
+        <figure class="scene scene--home">
+          <img src="kitten-portrait.webp" width="1536" height="1024" fetchpriority="high"
+            alt="Ginger kitten with a blue bow in warm golden light">
+        </figure>
+        <figure class="scene scene--workbench" aria-label="Pixel kitten's workshop">
+          <img class="workshop-room" src="kitten-pixel-workshop.webp" width="1536" height="1024" fetchpriority="low"
+            alt="A detailed pixel-art workshop with the ginger kitten in its blue bow tie">
+          <div class="workshop-near" aria-hidden="true">
+            <img src="kitten-pixel-workshop.webp" width="1536" height="1024" alt="">
+          </div>
+          <canvas width="384" height="256" aria-hidden="true"></canvas>
+        </figure>
+        <button class="home-button" type="button" id="home-button">← Home</button>
+        <p class="pet-status"><strong id="mood">Hungry</strong><span id="hint"></span></p>
+      </section>
+
+      <section class="diary" aria-labelledby="diary-title">
         <h2 id="diary-title">Meal diary</h2>
-      </div>
-      <ol id="meals"></ol>
-      <div id="empty">Meals appear here after each commit.</div>
-    </section>
-  </main>
-</div>
-<div id="announce" role="status"></div>
+        <p id="empty">Your first meal will appear here.</p>
+        <ol id="meals"></ol>
+      </section>
+    </main>
+  </div>
+  <div id="announce" class="sr-only" role="status"></div>
 </body>
 </html>
