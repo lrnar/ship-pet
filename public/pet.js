@@ -56,6 +56,26 @@ function finishFaint() {
   syncMemorial()
 }
 
+// Rasterize each new pose once on the original sprite sheet's 192px grid.
+// CSS then scales the pixels exactly as it does for the other kitten states.
+function loadPose(src) {
+  const image = new Image()
+  let background = 'url("' + src + '")'
+  image.onload = () => {
+    const frame = document.createElement('canvas')
+    frame.width = 192
+    frame.height = Math.round(frame.width * image.naturalHeight / image.naturalWidth)
+    const context = frame.getContext('2d')
+    context.imageSmoothingEnabled = false
+    context.drawImage(image, 0, 0, frame.width, frame.height)
+    background = 'url("' + frame.toDataURL() + '")'
+  }
+  image.src = src
+  return () => background
+}
+const faintPose = loadPose('kitten-faint.png')
+const sidePose = loadPose('kitten-side.png')
+
 function faintKitten() {
   resetPetOffset()
   state('hungry')
@@ -63,18 +83,17 @@ function faintKitten() {
   $('.pet-sprite').setAttribute('aria-label', 'The kitten faints with X eyes')
   // Keep the side pose at its natural aspect ratio as it lands.
   const lying = {
-    backgroundImage: 'url("kitten-side.png")',
-    width: 'min(122%, 94vw)',
+    backgroundImage: sidePose(),
     backgroundPosition: 'right bottom',
   }
   faint = $('.pet-sprite').animate([
-    { offset: 0, backgroundImage: 'url("kitten-faint.png")', width: '100%', easing: 'steps(1, end)' },
+    { offset: 0, transform: 'none', backgroundImage: faintPose(), easing: 'steps(1, end)' },
     { ...lying, offset: .21, transform: 'translateY(-15%)', easing: 'steps(4)' },
-    { ...lying, offset: .31, transform: 'translateY(-4%)', easing: 'steps(2)' },
-    { ...lying, offset: .36, transform: 'translateY(-5.5%)', easing: 'steps(2)' },
-    { ...lying, offset: .41, transform: 'translateY(-4%)' },
-    { ...lying, offset: .91, transform: 'translateY(-4%)', opacity: 1, easing: 'steps(5)' },
-    { ...lying, offset: 1, transform: 'translateY(-4%)', opacity: 0 },
+    { ...lying, offset: .31, transform: 'translateY(-6%)', easing: 'steps(2)' },
+    { ...lying, offset: .36, transform: 'translateY(-7.5%)', easing: 'steps(2)' },
+    { ...lying, offset: .41, transform: 'translateY(-6%)' },
+    { ...lying, offset: .91, transform: 'translateY(-6%)', opacity: 1, easing: 'steps(5)' },
+    { ...lying, offset: 1, transform: 'translateY(-6%)', opacity: 0 },
   ], { duration: 1850, fill: 'forwards' })
   faint.onfinish = finishFaint
 }
